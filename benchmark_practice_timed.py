@@ -1,4 +1,4 @@
-"""Đo riêng chế độ --timed trên 100 test luyện tập có phân tầng."""
+"""Đo riêng chế độ --timed trên bộ đề luyện tập."""
 
 import argparse
 import hashlib
@@ -15,7 +15,7 @@ from generate_practice_tests import ARCHIVE
 from validate_layout import read_problem
 
 
-def choose_cases(archive):
+def choose_cases(archive, *, all_cases=False):
     manifest = json.loads(archive.read("luyen-tap/manifest.json"))
     strata = defaultdict(list)
     for row in manifest["tests"]:
@@ -39,6 +39,12 @@ def choose_cases(archive):
             sum(p.quantity for p in pieces.values() if p.radius), max(polygon_sizes, default=0),
         )
         strata[(row["group"], stratum)].append((metadata, features))
+
+    if all_cases:
+        cases = [meta for candidates in strata.values() for meta, _ in candidates]
+        if len(cases) != 1000 or len({case["test"] for case in cases}) != 1000:
+            raise ValueError("Bộ luyện tập phải có đúng 1.000 đề khác nhau.")
+        return sorted(cases, key=lambda case: case["test"])
 
     selected = []
     for (group, _), candidates in sorted(strata.items()):
@@ -67,10 +73,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--all", action="store_true", help="Chạy đủ 1.000 đề luyện tập")
     args = parser.parse_args()
     solver = Path(__file__).with_name("solve_layout.py")
     with ZipFile(ARCHIVE) as archive, TemporaryDirectory() as directory:
-        cases = choose_cases(archive)
+        cases = choose_cases(archive, all_cases=args.all)
         plan = args.output.with_suffix(".selection.json")
         if plan.exists():
             if cases != json.loads(plan.read_text(encoding="utf-8")):
@@ -89,13 +96,13 @@ def main():
                     data = archive.read(f"luyen-tap/train/{name}.json")
                     job = pool.submit(measure, name, data, solver, Path(directory))
                     jobs[job] = meta
-            print(f"Đã có {len(done)}/100. Đang chạy {len(jobs)} lượt với {args.workers} worker.", flush=True)
+            print(f"Đã có {len(done)}/{len(cases)}. Đang chạy {len(jobs)} lượt với {args.workers} worker.", flush=True)
             for job in as_completed(jobs):
                 meta = jobs[job]
                 row = {**meta, **job.result(), "workers": args.workers}
                 print(json.dumps(row, ensure_ascii=False), file=log, flush=True)
                 done.add(row["test"])
-                print(f"{len(done)}/100 {row['test']}: {row['n']} bộ, {row['seconds']:.2f}s, "
+                print(f"{len(done)}/{len(cases)} {row['test']}: {row['n']} bộ, {row['seconds']:.2f}s, "
                       f"hợp lệ={row['valid']}", flush=True)
 
 
