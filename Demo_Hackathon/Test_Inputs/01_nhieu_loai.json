@@ -1,0 +1,9 @@
+{
+  "L": 120,
+  "W": 60,
+  "pieces": [
+    {"id": "chu_nhat", "quantity": 1, "vertices": [[0, 0], [22, 0], [22, 14], [0, 14]]},
+    {"id": "tam_giac", "quantity": 1, "vertices": [[0, 0], [16, 0], [5, 11]]},
+    {"id": "tron", "quantity": 2, "radius": 4}
+  ]
+}

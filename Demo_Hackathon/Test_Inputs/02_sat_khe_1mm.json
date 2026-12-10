@@ -1,0 +1,7 @@
+{
+  "L": 41,
+  "W": 20,
+  "pieces": [
+    {"id": "tron", "quantity": 1, "radius": 10}
+  ]
+}

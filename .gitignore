@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+.venv/
+ket_qua*.json
+ket_qua*.jsonl

@@ -1,0 +1,8 @@
+{
+  "L": 12,
+  "W": 12,
+  "pieces": [
+    {"id": "chu_L", "quantity": 1, "vertices": [[0, 0], [12, 0], [12, 3], [3, 3], [3, 12], [0, 12]]},
+    {"id": "tron", "quantity": 1, "radius": 2}
+  ]
+}
