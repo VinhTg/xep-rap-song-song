@@ -1,0 +1,36 @@
+name: Benchmark 100 test luyện tập
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 250
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Cài thư viện
+        run: python -m pip install -r requirements.txt
+      - name: Chạy và chấm 100 test
+        timeout-minutes: 240
+        run: |
+          python benchmark_practice_timed.py ket_qua_100.jsonl --workers 1
+          test "$(wc -l < ket_qua_100.jsonl)" -eq 100
+      - name: Lưu kết quả benchmark
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: benchmark-100
+          path: |
+            ket_qua_100.jsonl
+            ket_qua_100.selection.json
+          if-no-files-found: error
+          retention-days: 30
