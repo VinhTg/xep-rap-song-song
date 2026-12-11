@@ -30,3 +30,5 @@ python benchmark_random_timed.py ket_qua_train_60.jsonl --workers 1
 ```
 
 Dùng `--solver` để chỉ định đường dẫn tới một bản `solve_layout.py` khác. Lệnh đo 60 ca yêu cầu tên đầu ra mới cho mỗi lần chạy.
+
+Workflow **Benchmark 1.000 test ban tổ chức** tải bộ huấn luyện từ commit ở trên và chạy 10 phần song song, mỗi phần 100 ca với một worker. Khi hoàn tất, tải **benchmark-btc-1000** trong mục **Artifacts** của lượt chạy GitHub Actions. Gói chứa 10 tệp JSONL, mỗi tệp ghi kết quả từng ca. Khi chạy cục bộ, thêm `--all` để đo cả bộ hoặc `--all --shard 1 10` để đo phần đầu tiên.

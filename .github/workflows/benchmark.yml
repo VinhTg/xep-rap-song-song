@@ -1,4 +1,4 @@
-name: Benchmark 100 test luyện tập
+name: Benchmark 1.000 test ban tổ chức
 
 on:
   workflow_dispatch:
@@ -10,6 +10,10 @@ jobs:
   benchmark:
     runs-on: ubuntu-24.04
     timeout-minutes: 250
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -19,18 +23,34 @@ jobs:
           python-version: '3.13'
       - name: Cài thư viện
         run: python -m pip install -r requirements.txt
+      - name: Tải bộ huấn luyện của ban tổ chức
+        run: >-
+          curl --fail --location --retry 3 --max-time 90
+          --output Demo_Hackathon/ITHackathon-train-74dc598.zip
+          https://codeload.github.com/miqua2308/ITHackathon/zip/74dc598ba24ae50e4b483cc6d452a932927db66c
       - name: Chạy và chấm 100 test
         timeout-minutes: 240
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
-          python benchmark_practice_timed.py ket_qua_100.jsonl --workers 1
-          test "$(wc -l < ket_qua_100.jsonl)" -eq 100
+          python benchmark_random_timed.py "ket_qua_${SHARD}.jsonl" --all --shard "$SHARD" 10 --workers 1
+          test "$(wc -l < "ket_qua_${SHARD}.jsonl")" -eq 100
       - name: Lưu kết quả benchmark
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: benchmark-100
-          path: |
-            ket_qua_100.jsonl
-            ket_qua_100.selection.json
+          name: btc-phan-${{ matrix.shard }}
+          path: ket_qua_${{ matrix.shard }}.jsonl
           if-no-files-found: error
+          retention-days: 30
+
+  ket-qua:
+    needs: benchmark
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Gộp 10 phần thành một gói tải về
+        uses: actions/upload-artifact/merge@v7
+        with:
+          name: benchmark-btc-1000
+          pattern: btc-phan-*
           retention-days: 30
