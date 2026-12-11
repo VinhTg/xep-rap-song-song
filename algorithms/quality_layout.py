@@ -2,10 +2,10 @@
 
 import math
 
-from maxrects_layout import solve_maxrects
-from nest_geometry import improve_geometry, layout_shapes
-from nfp_layout import improve_with_nfp
-from repack_layout import improve_by_repacking
+from .maxrects_layout import solve_maxrects
+from .nest_geometry import improve_geometry, layout_shapes
+from .nfp_layout import improve_with_nfp
+from .repack_layout import improve_by_repacking
 from solve_layout import GAP, solve_with_report
 from validate_layout import read_problem, validate_layout
 

@@ -1,14 +1,53 @@
-# Xếp rập song song trong 120 giây
+# Xếp rập cắt vải
 
-Bộ 1.000 đề của nhóm nằm trong [luyen-tap-1000.zip](Demo_Hackathon/luyen-tap-1000.zip). Trong ZIP, mỗi tệp JSON ở `luyen-tap/train/` là đầu vào cho một lượt chạy.
+Bộ giải Python cho bài toán xếp rập của IT Hackathon 2026. Chương trình đọc kích thước tấm vải và danh sách mảnh từ JSON, rồi tìm cách đặt được nhiều bộ hoàn chỉnh nhất. Mỗi mảnh được xoay và tịnh tiến, giữ khe cắt tối thiểu 1 mm.
 
-## Chạy benchmark trên server
+Repo gồm chế độ tìm kiếm song song với ngân sách 120 giây, bộ kiểm tra bố trí và 1.000 đề luyện tập. Sau khi cài thư viện, các lệnh chạy ngoại tuyến.
 
-Từ thư mục gốc của repo, chạy hai lệnh sau. Benchmark đọc trực tiếp từ ZIP và chạy đủ 1.000 đề khi có cờ `--all`.
+## Chạy thử
+
+Dùng Python 3.13 và chạy các lệnh từ thư mục gốc của repo.
 
 ```sh
 python -m pip install -r requirements.txt
-python benchmark_practice_timed.py ket_qua_1000.jsonl --all --workers 1
+python solve_layout.py examples/vi_du_input.json ket_qua.json
+python validate_layout.py examples/vi_du_input.json ket_qua.json
 ```
 
-`--workers 1` chạy từng đề lần lượt. Với mỗi đề, benchmark gọi `solve_layout.py --timed`, tương ứng với **Tối ưu song song (120 giây)** trong giao diện. Kết quả từng đề gồm tính hợp lệ, số bộ hoàn chỉnh, diện tích vải thừa và thời gian. Dùng tên tệp kết quả riêng cho mỗi phiên bản vì benchmark tiếp tục từ các kết quả đã ghi.
+Lệnh `solve_layout.py` mặc định xếp theo hàng và cột để có kết quả nhanh. Để thử nhiều chiến lược trong giới hạn thời gian, thêm `--timed`.
+
+```sh
+python solve_layout.py --timed examples/vi_du_input.json ket_qua_120_giay.json
+python validate_layout.py examples/vi_du_input.json ket_qua_120_giay.json
+```
+
+Dùng tên đầu ra mới khi chạy lại. Solver mở tệp ở chế độ tạo mới để bảo vệ kết quả đã lưu. Xem các chế độ khác bằng `python solve_layout.py --help`.
+
+## Đọc kết quả
+
+Bộ kiểm tra luyện tập trả về `valid` (tính hợp lệ), `n` (số bộ hoàn chỉnh), `WA` (diện tích vải thừa, mm²) và `utilization_pct` (tỷ lệ vải được sử dụng). Với một đầu vào cố định, mỗi bộ hợp lệ được thêm vào làm giảm `WA` đúng bằng diện tích của một bộ.
+
+Một bố trí hợp lệ có hai bộ được tính đủ hai bộ. Trong ví dụ bên dưới, nếu một cặp mảnh của bộ thứ hai chỉ cách nhau 0,99 mm hoặc bộ đó thiếu một mảnh, cả ca về 0 bộ.
+
+| Bố trí cho cùng một đầu vào | Kết quả checker |
+| --- | --- |
+| [Hai bộ đủ mảnh, khe nhỏ nhất đúng 1 mm](examples/khe_1mm.json) | Hợp lệ, 2 bộ |
+| [Khe giữa hai mảnh giảm xuống 0,99 mm](examples/khe_0_99mm.json) | Sai khe, 0 bộ |
+| [Bộ thứ hai thiếu một mảnh](examples/bo_do_dang.json) | Bộ dở dang, 0 bộ |
+
+```sh
+python validate_layout.py examples/vi_du_input.json examples/khe_1mm.json
+```
+
+## Cấu trúc repo
+
+| Đường dẫn | Nội dung |
+| --- | --- |
+| [solve_layout.py](solve_layout.py) | Lệnh tạo bố trí JSON |
+| [validate_layout.py](validate_layout.py) | Lệnh kiểm tra và tính điểm bố trí |
+| [algorithms/](algorithms/) | MaxRects, No-Fit Polygon, tìm kiếm theo lưới, Spyrrow và điều phối tiến trình |
+| [examples/](examples/) | Một đầu vào và ba bố trí để thử checker |
+| [Demo_Hackathon/](Demo_Hackathon/) | Bộ 1.000 đề luyện tập và các ca đối chứng |
+| [docs/benchmark.md](docs/benchmark.md) | Cách chạy benchmark, tiếp tục lượt đo và đọc kết quả |
+
+Các kết quả trong repo được đánh giá bằng checker luyện tập. Chế độ `--timed` trả bố trí hợp lệ tốt nhất tìm được trong thời gian chạy.

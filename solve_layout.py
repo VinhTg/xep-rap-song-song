@@ -148,6 +148,8 @@ def solve_layout(problem, *, baseline=False):
 
 
 def main(*, started=None):
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, help="JSON đầu vào của đề")
     parser.add_argument("output", type=Path, help="Tệp JSON để ghi bố trí")
@@ -163,49 +165,47 @@ def main(*, started=None):
     modes.add_argument("--advanced", action="store_true", help="Tối ưu bằng quét lưới và Sparrow dưới hạn giờ")
     modes.add_argument("--timed", action="store_true", help="Tìm kiếm mở rộng với ngân sách thi")
     args = parser.parse_args()
-    sys.stdout.reconfigure(encoding="utf-8")
-    sys.stderr.reconfigure(encoding="utf-8")
 
     try:
         if args.input.resolve() == args.output.resolve():
             raise ValueError("Hãy dùng hai đường dẫn khác nhau cho đầu vào và đầu ra.")
         problem = json.loads(args.input.read_text(encoding="utf-8-sig"))
         if args.timed:
-            from timed_layout import solve_timed
+            from algorithms.timed_layout import solve_timed
 
             solution, report = solve_timed(problem, started=started)
         elif args.advanced:
-            from advanced_layout import solve_advanced
+            from algorithms.advanced_layout import solve_advanced
 
             solution, report = solve_advanced(problem)
         elif args.quality:
-            from quality_layout import optimize_quality
+            from algorithms.quality_layout import optimize_quality
 
             solution, report = optimize_quality(problem)
         elif args.maxrects:
-            from maxrects_layout import solve_maxrects
+            from algorithms.maxrects_layout import solve_maxrects
 
             solution, report = solve_maxrects(problem)
         elif args.bounded:
-            from bounded_layout import solve_bounded
+            from algorithms.bounded_layout import solve_bounded
 
             solution, report = solve_bounded(problem)
         elif args.hybrid:
-            from hybrid_layout import solve_hybrid
+            from algorithms.hybrid_layout import solve_hybrid
 
             solution, report = solve_hybrid(problem)
         else:
             solution, report = solve_with_report(problem, baseline=args.baseline)
         if args.geometry or args.repack:
-            from nest_geometry import improve_geometry
+            from algorithms.nest_geometry import improve_geometry
 
             solution, report = improve_geometry(problem, solution, report)
         if args.repack:
-            from repack_layout import improve_by_repacking
+            from algorithms.repack_layout import improve_by_repacking
 
             solution, report = improve_by_repacking(problem, solution, report)
         if args.nfp:
-            from nfp_layout import improve_with_nfp
+            from algorithms.nfp_layout import improve_with_nfp
 
             solution, report = improve_with_nfp(problem, solution, report)
         # Mở ở chế độ tạo mới để giữ an toàn cho tệp mẫu và kết quả cũ.

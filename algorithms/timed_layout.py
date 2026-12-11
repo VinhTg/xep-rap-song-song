@@ -4,13 +4,13 @@ from functools import partial
 from json import loads
 from time import perf_counter
 
-from advanced_layout import improve_advanced
-from bounded_layout import solve_bounded
-from hybrid_layout import fill_box_gaps, solve_hybrid
-from quality_layout import fill_empty_strips
-from raster_layout import improve_raster
+from .advanced_layout import improve_advanced
+from .bounded_layout import solve_bounded
+from .hybrid_layout import fill_box_gaps, solve_hybrid
+from .quality_layout import fill_empty_strips
+from .raster_layout import improve_raster
 from solve_layout import solve_with_report
-from sparrow_layout import pack_sparrow_fast, repack_tail, search_strip, tile_strips
+from .sparrow_layout import pack_sparrow_fast, repack_tail, search_strip, tile_strips
 from validate_layout import read_problem, validate_layout
 
 

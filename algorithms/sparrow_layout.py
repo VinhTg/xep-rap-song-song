@@ -8,8 +8,8 @@ from time import perf_counter
 import spyrrow
 from shapely import Polygon
 
-from nest_geometry import layout_shapes, shape_options
-from repack_layout import place_queue
+from .nest_geometry import layout_shapes, shape_options
+from .repack_layout import place_queue
 from validate_layout import EPSILON, read_problem, validate_layout
 
 

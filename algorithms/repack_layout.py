@@ -4,7 +4,7 @@ from collections import Counter
 from itertools import islice
 from time import perf_counter
 
-from nest_geometry import find_position, layout_shapes, occupied_shape, position_candidates, shape_options
+from .nest_geometry import find_position, layout_shapes, occupied_shape, position_candidates, shape_options
 from solve_layout import export_layout
 from validate_layout import read_problem, validate_layout
 

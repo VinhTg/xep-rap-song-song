@@ -3,11 +3,11 @@
 import math
 from time import perf_counter
 
-from maxrects_layout import best_area, best_short_side, pack_maxrects, solve_maxrects, split_free
-from nest_geometry import improve_geometry, layout_shapes
-from nfp_layout import improve_with_nfp
-from quality_layout import fill_empty_strips
-from repack_layout import improve_by_repacking
+from .maxrects_layout import best_area, best_short_side, pack_maxrects, solve_maxrects, split_free
+from .nest_geometry import improve_geometry, layout_shapes
+from .nfp_layout import improve_with_nfp
+from .quality_layout import fill_empty_strips
+from .repack_layout import improve_by_repacking
 from solve_layout import GAP, export_layout, piece_box, solve_with_report
 from validate_layout import read_problem, validate_layout
 

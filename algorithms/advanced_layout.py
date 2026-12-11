@@ -3,10 +3,10 @@
 from functools import partial
 from time import perf_counter
 
-from bounded_layout import solve_bounded
-from hybrid_layout import solve_hybrid
-from raster_layout import improve_raster
-from sparrow_layout import improve_sparrow
+from .bounded_layout import solve_bounded
+from .hybrid_layout import solve_hybrid
+from .raster_layout import improve_raster
+from .sparrow_layout import improve_sparrow
 
 
 def improve_advanced(problem, baseline, *, started, deadline, on_improvement=None):

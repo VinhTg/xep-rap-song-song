@@ -7,11 +7,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
-from maxrects_layout import solve_maxrects
-from nest_geometry import improve_geometry
-from nfp_layout import improve_with_nfp
-from quality_layout import fill_empty_strips
-from repack_layout import improve_by_repacking
+from .maxrects_layout import solve_maxrects
+from .nest_geometry import improve_geometry
+from .nfp_layout import improve_with_nfp
+from .quality_layout import fill_empty_strips
+from .repack_layout import improve_by_repacking
 from solve_layout import solve_with_report
 from validate_layout import validate_layout
 
