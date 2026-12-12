@@ -51,3 +51,5 @@ python validate_layout.py examples/vi_du_input.json examples/khe_1mm.json
 | [docs/benchmark.md](docs/benchmark.md) | Cách chạy benchmark, tiếp tục lượt đo và đọc kết quả |
 
 Các kết quả trong repo được đánh giá bằng checker luyện tập. Chế độ `--timed` trả bố trí hợp lệ tốt nhất tìm được trong thời gian chạy.
+
+Trên [1.000 test huấn luyện do ban tổ chức công bố](docs/benchmark.md#kết-quả-1000-test-ban-tổ-chức), chế độ `--timed` đạt **17.958 bộ hoàn chỉnh**, với **1.000/1.000 ca hợp lệ trong 120 giây** theo checker của repo.

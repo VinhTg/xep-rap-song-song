@@ -32,3 +32,20 @@ python benchmark_random_timed.py ket_qua_train_60.jsonl --workers 1
 Dùng `--solver` để chỉ định đường dẫn tới một bản `solve_layout.py` khác. Lệnh đo 60 ca yêu cầu tên đầu ra mới cho mỗi lần chạy.
 
 Workflow **Benchmark 1.000 test ban tổ chức** tải bộ huấn luyện từ commit ở trên và chạy 10 phần song song, mỗi phần 100 ca với một worker. Khi hoàn tất, tải **benchmark-btc-1000** trong mục **Artifacts** của lượt chạy GitHub Actions. Gói chứa 10 tệp JSONL, mỗi tệp ghi kết quả từng ca. Khi chạy cục bộ, thêm `--all` để đo cả bộ hoặc `--all --shard 1 10` để đo phần đầu tiên.
+
+### Kết quả 1.000 test ban tổ chức
+
+Lượt đo hoàn tất ngày 12/12/2026 (giờ Việt Nam) trên Ubuntu 24.04, Python 3.13 và commit solver `5498750`. Đã đối chiếu đủ 1.000 mã test từ `set_000000` đến `set_000999`, mỗi mã xuất hiện đúng một lần. Kết quả dùng checker luyện tập trong repo. [Lượt chạy GitHub Actions](https://github.com/VinhTg/xep-rap-song-song/actions/runs/48796638517)
+
+| Chỉ số | Kết quả |
+| --- | ---: |
+| Ca hợp lệ và trong 120 giây | 1.000/1.000 |
+| Ca quá thời gian | 0 |
+| Tổng số bộ hoàn chỉnh | 17.958 |
+| Tổng WA (mm²) | 2.028.166.462,21 |
+| Tỷ lệ sử dụng vải trung bình | 77,46% |
+| Thời gian trung vị mỗi ca | 111,78 giây |
+| Ca lâu nhất | 114,30 giây |
+| Thời gian từ khi kích hoạt workflow đến khi hoàn tất, gồm chờ runner | 6 giờ 14 phút |
+
+Ví dụ, `set_000000` xếp được 29 bộ hợp lệ, dùng 80,85% tấm vải trong 111,63 giây. [Kết quả từng ca đã lưu trong repo](benchmark-btc-1000.jsonl)
