@@ -49,3 +49,9 @@ Lượt đo hoàn tất ngày 12/12/2026 (giờ Việt Nam) trên Ubuntu 24.04, 
 | Thời gian từ khi kích hoạt workflow đến khi hoàn tất, gồm chờ runner | 6 giờ 14 phút |
 
 Ví dụ, `set_000000` xếp được 29 bộ hợp lệ, dùng 80,85% tấm vải trong 111,63 giây. [Kết quả từng ca đã lưu trong repo](benchmark-btc-1000.jsonl)
+
+## Đối chiếu với Khánh trên 100 test bổ sung
+
+Workflow **Đối chiếu 100 test đa giác và hình tròn** dùng đúng `lt_bien_nhieu_dinh_001` đến `lt_bien_nhieu_dinh_100` trong ZIP luyện tập. Hai solver chạy lần lượt trên cùng runner Windows cho mỗi ca, với cùng hạn 120 giây và cùng checker. Workflow cần secret `KHANH_READ_TOKEN` có quyền đọc repo của Khánh.
+
+Khi đo đủ 100 ca, workflow lưu báo cáo và JSONL trong artifact **benchmark-doi-chieu-100** rồi ghi `docs/benchmark-doi-chieu-100.md` và `docs/benchmark-doi-chieu-100.jsonl` lên `main`.
