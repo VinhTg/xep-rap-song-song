@@ -1,0 +1,99 @@
+{
+  "rows": 144,
+  "cases": 8,
+  "methods": {
+    "control90": {
+      "kits": 1495,
+      "WA": 111499507.34967366,
+      "accepted": 48,
+      "margin_ok": 42,
+      "max_wall": 97.322666857
+    },
+    "prior525": {
+      "kits": 1501,
+      "WA": 110410963.90625916,
+      "accepted": 48,
+      "margin_ok": 48,
+      "max_wall": 97.672794463
+    },
+    "fixed525": {
+      "kits": 1500,
+      "WA": 110427948.05700167,
+      "accepted": 48,
+      "margin_ok": 48,
+      "max_wall": 97.42286806700002
+    }
+  },
+  "comparisons": {
+    "control90": {
+      "kit_delta": 5,
+      "worst_kit_delta": -5,
+      "paired_seed_WTL": [
+        4,
+        41,
+        3
+      ],
+      "mean_case_wa_delta": -22324.151930666627,
+      "wa_delta_ci95": [
+        -54152.49855566652,
+        0.0
+      ],
+      "sources": {
+        "BTC": {
+          "kit_delta": 1
+        },
+        "Vinh": {
+          "kit_delta": 4
+        }
+      }
+    },
+    "prior525": {
+      "kit_delta": -1,
+      "worst_kit_delta": -1,
+      "paired_seed_WTL": [
+        2,
+        43,
+        3
+      ],
+      "mean_case_wa_delta": 353.8364738021055,
+      "wa_delta_ci95": [
+        -18040.137781249978,
+        16449.284983906276
+      ],
+      "sources": {
+        "BTC": {
+          "kit_delta": -1
+        },
+        "Vinh": {
+          "kit_delta": 0
+        }
+      }
+    }
+  },
+  "grow": {
+    "runs": 48,
+    "runs_ge25": 32,
+    "all_cases_both_seeds_ge25": 3,
+    "requested_ge25": 32,
+    "over_limit": 16,
+    "early_fit": 0,
+    "grow_errors": 0,
+    "native_timeouts": 0,
+    "hard_kills": 0,
+    "invalid_warm": 0,
+    "empty_grow": 0,
+    "all_cases_all_seeds_ge25": 3
+  },
+  "gates": {
+    "valid_and_margin": true,
+    "max_wall_110": true,
+    "literal_grow90": false,
+    "no_loss_over_one": false,
+    "dev_pilot_only": true,
+    "val_passed": false,
+    "default_promoted": false
+  },
+  "run_id": "49077221409",
+  "independently_rejudged": true,
+  "bootstrap": "case resampling; mean across seeds; 10000 draws; seed 20261213; WA delta negative is better"
+}

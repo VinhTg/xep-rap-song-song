@@ -37,3 +37,7 @@ Toàn bộ dòng kết quả: `luyen-tap-50ca.jsonl` (cột `variant`: `vinh`, `
 ## Pilot bước 3.1 (13/12/2026)
 
 [Báo cáo và cổng chấp nhận](2026-12-13-buoc31-pilot.md): dev8 × 2seed × 3bản, đủ48lượt; chia giờ mới501bộ, khối cũ502, mặc định488. Chấm lại48output; chưa đổi mặc định, chưa chuyển3.2.
+
+## Bước3.1 lần2: deadline và đóng góp khối
+
+[Báo cáo144lượt đã chấm lại](2026-12-13-buoc31-v2.md): cùng8dev ×6seed ×3bản; bản sửa1500bộ, khối cũ1495, chia giờ cũ1501. Mặc định chưa thay; đợt lỗi schema được lưu và loại riêng.

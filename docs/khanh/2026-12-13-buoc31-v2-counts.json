@@ -1,0 +1,32 @@
+{
+  "control90": {
+    "native_attempts": 29,
+    "native_timeouts": 8,
+    "hard_kills": 0,
+    "invalid_warm": 0,
+    "excess_skips": 0,
+    "accepted_grow": 0,
+    "solver_errors": 0,
+    "refinement_runs": 0
+  },
+  "prior525": {
+    "native_attempts": 35,
+    "native_timeouts": 11,
+    "hard_kills": 0,
+    "invalid_warm": 0,
+    "excess_skips": 16,
+    "accepted_grow": 3,
+    "solver_errors": 0,
+    "refinement_runs": 16
+  },
+  "fixed525": {
+    "native_attempts": 32,
+    "native_timeouts": 0,
+    "hard_kills": 0,
+    "invalid_warm": 0,
+    "excess_skips": 16,
+    "accepted_grow": 0,
+    "solver_errors": 0,
+    "refinement_runs": 16
+  }
+}
