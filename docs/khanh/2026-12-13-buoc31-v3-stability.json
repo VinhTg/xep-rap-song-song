@@ -1,0 +1,42 @@
+{
+  "blocks": {
+    "control90": {
+      "planned_k_entries": 162,
+      "returned_block_entries": 155,
+      "missing_final_json": null,
+      "logged_attempts": 0,
+      "kept": 0,
+      "hard_kills": 0,
+      "certification_rejected": 0,
+      "controller_errors": 0
+    },
+    "stable525": {
+      "planned_k_entries": null,
+      "returned_block_entries": 162,
+      "missing_final_json": 0,
+      "logged_attempts": 162,
+      "kept": 162,
+      "hard_kills": 0,
+      "certification_rejected": 0,
+      "controller_errors": 0
+    }
+  },
+  "target_case_stats": {
+    "control90": {
+      "min": 14,
+      "max": 24,
+      "mean": 18,
+      "std_population": 4.281744192888376
+    },
+    "stable525": {
+      "min": 19,
+      "max": 23,
+      "mean": 19.666666666666668,
+      "std_population": 1.4907119849998598
+    }
+  },
+  "target_floor_gate": true,
+  "target_paired_loss_gate": false,
+  "target_gate": false,
+  "primary_pilot_gate": false
+}

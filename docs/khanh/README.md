@@ -41,3 +41,7 @@ Toàn bộ dòng kết quả: `luyen-tap-50ca.jsonl` (cột `variant`: `vinh`, `
 ## Bước3.1 lần2: deadline và đóng góp khối
 
 [Báo cáo144lượt đã chấm lại](2026-12-13-buoc31-v2.md): cùng8dev ×6seed ×3bản; bản sửa1500bộ, khối cũ1495, chia giờ cũ1501. Mặc định chưa thay; đợt lỗi schema được lưu và loại riêng.
+
+## Bước3.1 lần3: ổn định tạo khối
+
+[Báo cáo96lượt đã chấm lại](2026-12-13-buoc31-v3.md):8ca dev ×6seed ×2bản, cùng runner từng cặp; bản ổn định1508bộ, khối cũ1500. Đã giữ sửa timeout và kiểm riêng ca mất5bộ. Default chưa đổi.
