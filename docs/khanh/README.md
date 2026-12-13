@@ -33,3 +33,7 @@ Toàn bộ dòng kết quả: `luyen-tap-50ca.jsonl` (cột `variant`: `vinh`, `
 - Bản 0/180 của Khánh hỏng khi mảnh nằm nghiêng (nhóm xoay chéo được 0 bộ). Bản `mrr180` sửa được lỗi này.
 - Thử luật ghép: **có hình tròn hoặc ≤ 3 loại mảnh → solver Vinh, còn lại → Khánh `mrr180`**. Kết quả: luyện tập 2.383 bộ (trần 2.404), BTC 1.839 (trần 1.841).
 - Luật này rút ra từ chính các ca trên, **chưa kiểm trên ca mới**. Bước tiếp: chạy trên 50 ca luyện tập khác + 50 ca BTC còn lại.
+
+## Pilot bước 3.1 (13/12/2026)
+
+[Báo cáo và cổng chấp nhận](2026-12-13-buoc31-pilot.md): dev8 × 2seed × 3bản, đủ48lượt; chia giờ mới501bộ, khối cũ502, mặc định488. Chấm lại48output; chưa đổi mặc định, chưa chuyển3.2.

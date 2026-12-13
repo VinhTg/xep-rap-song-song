@@ -1,0 +1,95 @@
+{
+  "rows": 48,
+  "cases": 8,
+  "methods": {
+    "default": {
+      "kits": 488,
+      "WA": 38578255.98098555,
+      "accepted": 16,
+      "margin_ok": 16,
+      "max_wall": 91.15253596299999
+    },
+    "control90": {
+      "kits": 502,
+      "WA": 36462556.37140305,
+      "accepted": 16,
+      "margin_ok": 14,
+      "max_wall": 96.77732606400002
+    },
+    "budget525": {
+      "kits": 501,
+      "WA": 36817847.04150055,
+      "accepted": 16,
+      "margin_ok": 16,
+      "max_wall": 97.17134030400001
+    }
+  },
+  "comparisons": {
+    "control90": {
+      "kit_delta": -1,
+      "worst_kit_delta": -1,
+      "paired_seed_WTL": [
+        1,
+        13,
+        2
+      ],
+      "mean_case_wa_delta": 22205.666881093755,
+      "wa_delta_ci95": [
+        0.0,
+        66617.00064328127
+      ],
+      "sources": {
+        "BTC": {
+          "kit_delta": -1
+        },
+        "Vinh": {
+          "kit_delta": 0
+        }
+      }
+    },
+    "default": {
+      "kit_delta": 13,
+      "worst_kit_delta": -1,
+      "paired_seed_WTL": [
+        4,
+        9,
+        3
+      ],
+      "mean_case_wa_delta": -110025.55871781241,
+      "wa_delta_ci95": [
+        -353516.4850928122,
+        55176.15446968749
+      ],
+      "sources": {
+        "BTC": {
+          "kit_delta": 2
+        },
+        "Vinh": {
+          "kit_delta": 11
+        }
+      }
+    }
+  },
+  "grow": {
+    "runs": 16,
+    "runs_ge25": 10,
+    "all_cases_both_seeds_ge25": 4,
+    "requested_ge25": 11,
+    "over_limit": 5,
+    "early_fit": 1,
+    "grow_errors": 0,
+    "empty_grow": 0
+  },
+  "gates": {
+    "valid_and_margin": true,
+    "max_wall_110": true,
+    "literal_grow90": false,
+    "no_loss_over_one": true,
+    "dev_pilot_only": true,
+    "val_passed": false,
+    "default_promoted": false
+  },
+  "run_id": "49072762898",
+  "independently_rejudged": true,
+  "bootstrap": "case resampling; mean across seeds; 10000 draws; seed 20261213; WA delta negative is better"
+}
