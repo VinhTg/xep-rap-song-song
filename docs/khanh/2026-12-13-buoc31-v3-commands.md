@@ -76,3 +76,7 @@ tar -xzf <artifact.tar.gz>
 ```
 
 Đọc log cũ bằng `Get-Content`/`Get-ChildItem` giới hạn đúng block3/block4 seed7 và Python đọc rows để tìm stage mất nghiệm. Dùng Python IO đọc Git blob và tính SHA để tránh CRLF; verify35hash cũ trước dispatch. Reader raw chỉ giải mã/hash/so metadata, không chấm hình học local. Publisher dùng GitHub Git-data API, chỉ thêm báo cáo `docs/khanh/` và link README trên private repo team, không sửa source team.
+
+Sau bench: đã lưu đủ48archive mã hóa (218.273.296byte), tính SHA từng archive. Giải nén toàn bộ local chậm do nhiều SVG, nên dừng riêng helper `python _publish/read_budget31v3.py` sau9archive bằng cách xác định đúng command line qua `Get-CimInstance Win32_Process -Filter "Name='python.exe'"` rồi `Stop-Process` đúng PID10716. Không dừng hoặc đổi bất kỳ solver/seed nào. Toàn bộ manifest/hash và96output đã được kiểm trên Actions; bảng block lấy từ telemetry đã xác minh, không dùng số đếm thư mục giải nén dở. Receipt raw ghi rõ local chưa full-verify. Source helper reader vẫn được giữ để chạy IO kiểm thêm khi cần.
+
+Publisher local lần đầu đọc script tiếng Việt bằng encoding mặc định cp1252 bị lỗi; đổi rõ `encoding='utf8'` rồi compile-check đạt. Không tác động solver/dữ liệu/kết quả.
