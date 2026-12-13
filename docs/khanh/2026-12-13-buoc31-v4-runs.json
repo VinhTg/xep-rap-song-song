@@ -1,0 +1,29 @@
+[
+  {
+    "repository": "lenamkhanhh/geo-sweeps",
+    "run_id": "49084879309",
+    "partition": 0,
+    "verification_run_id": "49084879309",
+    "paired_done": 16,
+    "verified": true,
+    "head_sha": "f1399f820281c46e354e2789ca9bc44878cf4447"
+  },
+  {
+    "repository": "wibulord2k7/geo-sweeps",
+    "run_id": "49084879506",
+    "partition": 1,
+    "paired_done": 16,
+    "verified": true,
+    "head_sha": "8787c24047a38fd868fafcb7f81f9445b8df8ab4",
+    "verification_run_id": "49085361369"
+  },
+  {
+    "repository": "KenGieth/geo-sweeps",
+    "run_id": "49084880001",
+    "partition": 2,
+    "paired_done": 16,
+    "verified": true,
+    "head_sha": "dbb4a3c0e06636d184c14ffef4e7b785f3a31d8b",
+    "verification_run_id": "49085368285"
+  }
+]

@@ -45,3 +45,7 @@ Toàn bộ dòng kết quả: `luyen-tap-50ca.jsonl` (cột `variant`: `vinh`, `
 ## Bước3.1 lần3: ổn định tạo khối
 
 [Báo cáo96lượt đã chấm lại](2026-12-13-buoc31-v3.md):8ca dev ×6seed ×2bản, cùng runner từng cặp; bản ổn định1508bộ, khối cũ1500. Đã giữ sửa timeout và kiểm riêng ca mất5bộ. Default chưa đổi.
+
+## Bước3.1 lần4: chia giờ thích ứng k4
+
+[Báo cáo144lượt trên3tài khoản](2026-12-13-buoc31-v4.md):8ca dev ×6seed ×3bản; thích ứng1526bộ, hiện tại1508, khối cũ1514. Hơn hiện tại18bộ, W/T/L8/40/0; so khối cũ vẫn có cặp thua3bộ. Chưa đổi default.
