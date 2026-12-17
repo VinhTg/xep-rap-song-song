@@ -24,6 +24,7 @@ SQUEEZE_SEPARATION = 1.015  # Nhỏ hơn SEAM và SEPARATION để lời giải 
 SQUEEZE_SLACK = 1.0  # Khe thêm giữa hai ô khi có hình tròn: Sparrow dùng đa giác 32 cạnh to hơn hình tròn thật.
 # Chỉ nén khi dãy ô n+1 bộ dài hơn tấm vải không quá 2%: trên 40 bộ đo, ~45 giây nén cả dải chỉ bớt 10-90 mm.
 SQUEEZE_REACH = 1.02
+SQUEEZE_ROUND = 12  # Giây mỗi vòng nén; sau mỗi vòng ghép lại các nhóm để xem đã vừa tấm vải chưa.
 try:
     spyrrow.StripPackingSolution(1.0, [])
     CAN_SQUEEZE = True
@@ -184,30 +185,55 @@ def _solve_one(problem, pieces, sets, seconds, seed, workers, tiles, slot):
         tiles[slot] = Tile(sets, extent, layout, pieces, width, result.placed_items)
 
 
-def _squeeze(problem, pieces, tiles, offsets, variants, seconds, workers, seed):
-    """Nén cả dãy ô bằng Sparrow, khởi đầu từ chính dãy đó; trả layout đã xuất hoặc None."""
-    width, sep = problem["W"], SQUEEZE_SEPARATION
-    margin = sep + 0.003
-    slack = SQUEEZE_SLACK if any(piece.radius for piece in pieces.values()) else 0.0
-    placed, right = [], 0.0
-    for index, (tile, offset, variant) in enumerate(zip(tiles, offsets, variants)):
-        shift = offset + index * slack + margin
-        placed += [spyrrow.PlacedItem(pid, (x + shift, y + margin), angle) for pid, angle, x, y in tile.placed[variant]]
-        right = shift + tile.extent
-    start = spyrrow.StripPackingSolution(right + margin + 0.01, placed)
-    sets = sum(tile.sets for tile in tiles)
-    instance = _strip_instance(pieces, sets, width - 0.01 + 2 * margin, aligned_orientations(pieces))
-    options = {k: v for k, v in SPARROW_OPTIONS.items() if k != "narrow_concavity_cutoff"}
-    config = spyrrow.StripPackingConfig(total_computation_time=seconds, min_items_separation=sep,
-                                        num_workers=workers, seed=seed, early_termination=False,
-                                        poly_simpl_tolerance=None, **options)
-    try:
-        result = instance.solve(config, initial_solution=start)
-    except (ValueError, RuntimeError) as error:
-        _debug(f"nén {sets} bộ: lỗi {error}")
-        return None
-    _debug(f"nén {sets} bộ: dải {right + margin:.1f} -> {result.width:.1f} mm")
-    return export_sparrow(result.placed_items, pieces)
+class _Group:
+    """Nhóm ô liền nhau trong dãy n+1 bộ, được Sparrow nén riêng qua nhiều vòng.
+
+    Lời giải của vòng trước làm điểm khởi đầu cho vòng sau, nên nén cộng dồn mà không phải dựng lại.
+    """
+
+    def __init__(self, problem, pieces, tiles, offsets, variants):
+        sep = SQUEEZE_SEPARATION
+        margin = sep + 0.003
+        slack = SQUEEZE_SLACK if any(piece.radius for piece in pieces.values()) else 0.0
+        placed, right = [], 0.0
+        for index, (tile, offset, variant) in enumerate(zip(tiles, offsets, variants)):
+            shift = offset - offsets[0] + index * slack + margin
+            placed += [spyrrow.PlacedItem(pid, (x + shift, y + margin), angle)
+                       for pid, angle, x, y in tile.placed[variant]]
+            right = shift + tile.extent
+        self.problem, self.pieces, self.tiles = problem, pieces, list(tiles)
+        self.sets = sum(tile.sets for tile in tiles)
+        self.state = spyrrow.StripPackingSolution(right + margin + 0.01, placed)
+        self.instance = _strip_instance(pieces, self.sets, problem["W"] - 0.01 + 2 * margin,
+                                        aligned_orientations(pieces))
+        self.tile = None
+
+    def line(self):
+        return [self.tile] if self.tile else self.tiles
+
+    def step(self, seconds, seed):
+        options = {k: v for k, v in SPARROW_OPTIONS.items() if k != "narrow_concavity_cutoff"}
+        config = spyrrow.StripPackingConfig(total_computation_time=seconds, min_items_separation=SQUEEZE_SEPARATION,
+                                            num_workers=1, seed=seed, early_termination=False,
+                                            poly_simpl_tolerance=None, **options)
+        try:
+            result = self.instance.solve(config, initial_solution=self.state)
+        except (ValueError, RuntimeError) as error:
+            _debug(f"nén {self.sets} bộ: lỗi {error}")
+            return
+        self.state = result
+        layout = export_sparrow(result.placed_items, self.pieces)
+        extent = max(right_edge(placement, self.pieces) for placement in layout["placements"])
+        self.tile = Tile(self.sets, extent, layout, self.pieces, self.problem["W"], result.placed_items)
+
+
+def _split(tiles, offsets, variants, parts):
+    """Chia dãy ô thành tối đa `parts` nhóm liền nhau dài gần bằng nhau."""
+    used = offsets[-1] + tiles[-1].extent
+    groups = [[] for _ in range(parts)]
+    for tile, offset, variant in zip(tiles, offsets, variants):
+        groups[min(parts - 1, int((offset + tile.extent / 2) / used * parts))].append((tile, offset, variant))
+    return [tuple(zip(*group)) for group in groups if group]
 
 
 def _debug(message):
@@ -264,9 +290,10 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
 
     def offer(tiles):
         nonlocal found
-        for tile in tiles:
-            if tile.sets not in library or tile.extent < library[tile.sets].extent:
-                library[tile.sets] = tile
+        with lock:
+            for tile in tiles:
+                if tile.sets not in library or tile.extent < library[tile.sets].extent:
+                    library[tile.sets] = tile
         if not library:
             return
         main = max(library, key=density)
@@ -298,16 +325,32 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
                 best = (used, tiles, offsets, variants)
         return best
 
-    def run_squeeze(used, tiles, offsets, variants, workers_used, seed):
-        seconds = int(deadline - perf_counter() - 5)
-        if seconds < 5:
-            return
-        _debug(f"nén bắt đầu: {sum(t.sets for t in tiles)} bộ, dãy {used:.1f}/{length} mm, {seconds} s, {workers_used} luồng")
-        layout = _squeeze(problem, pieces, tiles, offsets, variants, seconds, workers_used, seed)
-        if layout is not None:
-            report = validate_layout(problem, layout)
-            _debug(f"nén xong: hợp lệ={report['valid']} n={report['n']} {report.get('error', '')}")
-            accept(layout, report)
+    def run_squeeze(parts):
+        groups, goal = [], 0
+        while deadline - perf_counter() >= 10:
+            if max(found, known_count()) + 1 != goal:
+                with lock:
+                    target = squeeze_target()
+                if target is None:
+                    return
+                used, tiles, offsets, variants = target
+                goal = max(found, known_count()) + 1
+                groups = [_Group(problem, pieces, *part) for part in _split(tiles, offsets, variants, parts)]
+                _debug(f"nén {goal} bộ: dãy {used:.1f}/{length} mm, {len(groups)} vùng")
+            seconds = int(min(SQUEEZE_ROUND, deadline - perf_counter() - 5))
+            threads = [Thread(target=group.step, args=(seconds, next(seeds))) for group in groups]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+            line = [tile for group in groups for tile in group.line()]
+            used, offsets, variants = Chain().build(line)  # Ô mới mỗi vòng: không dùng lại bộ đệm theo id.
+            _debug(f"  vòng {seconds} s: dãy {used:.1f} mm")
+            if used <= length - EPSILON:
+                layout = _layout(line, offsets, variants)
+                report = validate_layout(problem, layout)
+                _debug(f"  vừa tấm vải: hợp lệ={report['valid']} n={report['n']} {report.get('error', '')}")
+                accept(layout, report)
 
     span = deadline - perf_counter()
     if span < 8:
@@ -320,9 +363,9 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
         if CAN_SQUEEZE and squeezer is None and workers >= 2 and deadline - perf_counter() >= 20:
             target = squeeze_target()
             if target is not None:
-                # Phần lớn số luồng nén cả dải n+1 bộ đến hết giờ; một luồng tiếp tục tìm ô phụ.
+                # Phần lớn số luồng nén dãy n+1 bộ theo vùng đến hết giờ; một luồng tiếp tục tìm ô phụ.
                 share = workers - 1
-                squeezer = Thread(target=run_squeeze, args=(*target, share, next(seeds)), daemon=True)
+                squeezer = Thread(target=run_squeeze, args=(share,), daemon=True)
                 squeezer.start()
                 workers -= share
                 runs = max(1, min(3, workers // 2))
