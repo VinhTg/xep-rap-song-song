@@ -64,16 +64,10 @@ jobs:
       - name: Build spyrrow đã vá (dựng lời giải khởi đầu, SIMD)
         if: matrix.solver == 'ours'
         run: bash scripts/build_spyrrow.sh
-      - name: Thử pha nén trên một bộ
-        if: matrix.solver == 'ours' && matrix.shard == 1
-        env:
-          TILE_DEBUG: '1'
-        run: |
-          python -c "import zipfile; z=zipfile.ZipFile('Demo_Hackathon/ITHackathon-train-74dc598.zip'); open('smoke.json','wb').write(z.read('ITHackathon-HEAD/train/set_000600.json'))"
-          python solve_layout.py --timed smoke.json smoke.out.json
-          python validate_layout.py smoke.json smoke.out.json | head -5
       - name: Chạy và chấm 4 bộ
         timeout-minutes: 15
+        env:
+          TILE_DEBUG: '1'
         run: |
           nproc
           python benchmark_compare_40.py "${{ matrix.solver }}" "ket_qua_${{ matrix.solver }}_${{ matrix.shard }}.jsonl" --shard ${{ matrix.shard }} 10

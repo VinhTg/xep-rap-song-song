@@ -296,10 +296,11 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
                 best = (used, tiles, offsets, variants)
         return best
 
-    def run_squeeze(tiles, offsets, variants, workers_used, seed):
+    def run_squeeze(used, tiles, offsets, variants, workers_used, seed):
         seconds = int(deadline - perf_counter() - 5)
         if seconds < 5:
             return
+        _debug(f"nén bắt đầu: {sum(t.sets for t in tiles)} bộ, dãy {used:.1f}/{length} mm, {seconds} s, {workers_used} luồng")
         layout = _squeeze(problem, pieces, tiles, offsets, variants, seconds, workers_used, seed)
         if layout is not None:
             report = validate_layout(problem, layout)
@@ -317,9 +318,9 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
         if CAN_SQUEEZE and squeezer is None and workers >= 2 and deadline - perf_counter() >= 20:
             target = squeeze_target()
             if target is not None:
-                # Nửa số luồng nén cả dải n+1 bộ đến hết giờ; nửa còn lại tiếp tục tìm ô phụ.
-                share = workers // 2
-                squeezer = Thread(target=run_squeeze, args=(*target[1:], share, next(seeds)), daemon=True)
+                # Phần lớn số luồng nén cả dải n+1 bộ đến hết giờ; một luồng tiếp tục tìm ô phụ.
+                share = workers - 1
+                squeezer = Thread(target=run_squeeze, args=(*target, share, next(seeds)), daemon=True)
                 squeezer.start()
                 workers -= share
                 runs = max(1, min(3, workers // 2))
