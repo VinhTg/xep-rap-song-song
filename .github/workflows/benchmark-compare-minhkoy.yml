@@ -1,0 +1,68 @@
+name: So với minhkoytech trên 40 bộ train
+
+on:
+  push:
+    branches: ['bench/tile-*']
+  workflow_dispatch:
+    inputs:
+      solvers:
+        description: 'Danh sách JSON các solver cần chạy: ours, minhkoy'
+        default: '["ours","minhkoy"]'
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        solver: ${{ fromJSON(inputs.solvers || '["ours","minhkoy"]') }}
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Cài thư viện
+        run: python -m pip install -r requirements.txt
+      - name: Tải bộ huấn luyện của ban tổ chức
+        run: >-
+          curl --fail --location --retry 3 --max-time 90
+          --output Demo_Hackathon/ITHackathon-train-74dc598.zip
+          https://codeload.github.com/miqua2308/ITHackathon/zip/74dc598ba24ae50e4b483cc6d452a932927db66c
+      - name: Lấy solver minhkoytech (v16, commit cố định)
+        if: matrix.solver == 'minhkoy'
+        uses: actions/checkout@v6
+        with:
+          repository: minhkoytech/it-hackathon-2026-nesting
+          ref: 11bf166ac719012026cbd162fc4e8cfce48d9886
+          path: _mk
+          persist-credentials: false
+      - name: Dùng lại bản build sparrow
+        if: matrix.solver == 'minhkoy'
+        uses: actions/cache@v4
+        with:
+          path: _mk/engines/sparrow
+          key: sparrow-6186a79-${{ hashFiles('_mk/patches/sparrow-target-width.patch') }}
+      - name: Build sparrow SIMD theo script của repo đó
+        if: matrix.solver == 'minhkoy'
+        run: |
+          python -m pip install numpy shapely
+          bash _mk/scripts/build_sparrow.sh --simd
+      - name: Chạy và chấm 4 bộ
+        timeout-minutes: 15
+        run: |
+          nproc
+          python benchmark_compare_40.py "${{ matrix.solver }}" "ket_qua_${{ matrix.solver }}_${{ matrix.shard }}.jsonl" --shard ${{ matrix.shard }} 10
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: so-sanh-${{ matrix.solver }}-${{ matrix.shard }}
+          path: ket_qua_${{ matrix.solver }}_${{ matrix.shard }}.jsonl
+          if-no-files-found: error
+          retention-days: 30

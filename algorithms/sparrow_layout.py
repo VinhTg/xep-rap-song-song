@@ -168,10 +168,8 @@ def clipped_sparrow(result, pieces, length, fabric_width, columns, target, deadl
     return {"placements": placements}
 
 
-def search_strip(problem, count, ceiling, deadline, keep, *, known_count=lambda: 0):
-    length, width, pieces = read_problem(problem)
-    plans = [(False, 90), (False, 45), (True, 90), (False, 0),
-             (False, None), (True, 45), (True, 0), (False, 15)]
+def aligned_orientations(pieces):
+    """Góc vuông và góc vuông lệch theo hình chữ nhật bao nhỏ nhất của từng đa giác; hình tròn không cần góc."""
     aligned = {}
     for piece_id, piece in pieces.items():
         if piece.radius:
@@ -179,8 +177,15 @@ def search_strip(problem, count, ceiling, deadline, keep, *, known_count=lambda:
         corners = Polygon(piece.vertices).minimum_rotated_rectangle.exterior.coords
         dx, dy = corners[1][0] - corners[0][0], corners[1][1] - corners[0][1]
         offset = (45 - math.degrees(math.atan2(dy, dx))) % 90 - 45
-        aligned[piece_id] = sorted({(angle + shift) % 360 for angle in range(0, 360, 90)
-                                    for shift in (0, offset)})
+        aligned[piece_id] = sorted({(angle + shift) % 360 for angle in range(0, 360, 90) for shift in (0, offset)})
+    return aligned
+
+
+def search_strip(problem, count, ceiling, deadline, keep, *, known_count=lambda: 0):
+    length, width, pieces = read_problem(problem)
+    plans = [(False, 90), (False, 45), (True, 90), (False, 0),
+             (False, None), (True, 45), (True, 0), (False, 15)]
+    aligned = aligned_orientations(pieces)
     trials = []
     attempt = 0
     set_size = sum(piece.quantity for piece in pieces.values())
