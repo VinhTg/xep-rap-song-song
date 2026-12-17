@@ -213,7 +213,10 @@ class _Group:
 
     def step(self, seconds, seed):
         options = {k: v for k, v in SPARROW_OPTIONS.items() if k != "narrow_concavity_cutoff"}
-        config = spyrrow.StripPackingConfig(total_computation_time=seconds, min_items_separation=SQUEEZE_SEPARATION,
+        # Gần như chỉ nén: pha thăm dò của Sparrow thu hẹp dải theo bước lớn và bắt đầu lại mỗi vòng,
+        # nên với 80% thời gian mặc định nó gần như không bớt được mm nào của dãy đã chặt.
+        config = spyrrow.StripPackingConfig(exploration_time=1, compression_time=max(1, seconds - 1),
+                                            min_items_separation=SQUEEZE_SEPARATION,
                                             num_workers=1, seed=seed, early_termination=False,
                                             poly_simpl_tolerance=None, **options)
         try:
