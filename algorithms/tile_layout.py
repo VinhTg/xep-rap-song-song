@@ -21,8 +21,9 @@ SEAM = 1.02  # Khe giữa hai ô mẫu, lớn hơn 1 mm để chừa sai số l�
 SEPARATION = 1.022  # Khe Sparrow giữ giữa hai mảnh và giữa mảnh với mép dải.
 # Pha nén: Sparrow nén tiếp cả dải n+1 bộ, khởi đầu từ các ô đã ghép (cần spyrrow vá, scripts/patch_spyrrow.py).
 SQUEEZE_SEPARATION = 1.015  # Nhỏ hơn SEAM và SEPARATION để lời giải khởi đầu chắc chắn hợp lệ với Sparrow.
-SQUEEZE_SLACK = 1.0  # Khe thêm giữa hai ô trong lời giải khởi đầu: hình tròn của Sparrow là đa giác 32 cạnh to hơn.
-SQUEEZE_REACH = 1.04  # Chỉ nén khi dãy ô n+1 bộ dài hơn tấm vải không quá 4%.
+SQUEEZE_SLACK = 1.0  # Khe thêm giữa hai ô khi có hình tròn: Sparrow dùng đa giác 32 cạnh to hơn hình tròn thật.
+# Chỉ nén khi dãy ô n+1 bộ dài hơn tấm vải không quá 2%: trên 40 bộ đo, ~45 giây nén cả dải chỉ bớt 10-90 mm.
+SQUEEZE_REACH = 1.02
 try:
     spyrrow.StripPackingSolution(1.0, [])
     CAN_SQUEEZE = True
@@ -187,12 +188,13 @@ def _squeeze(problem, pieces, tiles, offsets, variants, seconds, workers, seed):
     """Nén cả dãy ô bằng Sparrow, khởi đầu từ chính dãy đó; trả layout đã xuất hoặc None."""
     width, sep = problem["W"], SQUEEZE_SEPARATION
     margin = sep + 0.003
+    slack = SQUEEZE_SLACK if any(piece.radius for piece in pieces.values()) else 0.0
     placed, right = [], 0.0
     for index, (tile, offset, variant) in enumerate(zip(tiles, offsets, variants)):
-        shift = offset + index * SQUEEZE_SLACK + margin
+        shift = offset + index * slack + margin
         placed += [spyrrow.PlacedItem(pid, (x + shift, y + margin), angle) for pid, angle, x, y in tile.placed[variant]]
         right = shift + tile.extent
-    start = spyrrow.StripPackingSolution(right + margin + SQUEEZE_SLACK, placed)
+    start = spyrrow.StripPackingSolution(right + margin + 0.01, placed)
     sets = sum(tile.sets for tile in tiles)
     instance = _strip_instance(pieces, sets, width - 0.01 + 2 * margin, aligned_orientations(pieces))
     options = {k: v for k, v in SPARROW_OPTIONS.items() if k != "narrow_concavity_cutoff"}
@@ -204,7 +206,7 @@ def _squeeze(problem, pieces, tiles, offsets, variants, seconds, workers, seed):
     except (ValueError, RuntimeError) as error:
         _debug(f"nén {sets} bộ: lỗi {error}")
         return None
-    _debug(f"nén {sets} bộ: dải {right + margin + SQUEEZE_SLACK:.1f} -> {result.width:.1f} mm")
+    _debug(f"nén {sets} bộ: dải {right + margin:.1f} -> {result.width:.1f} mm")
     return export_sparrow(result.placed_items, pieces)
 
 
