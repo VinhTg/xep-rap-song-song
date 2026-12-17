@@ -6,7 +6,8 @@ và có thể xoay 180° nếu cách đó cho hai mép ăn khớp hơn.
 
 import math
 import os
-from threading import Thread
+import sys
+from threading import Lock, Thread
 from time import perf_counter
 
 import spyrrow
@@ -18,6 +19,15 @@ from validate_layout import EPSILON, read_problem, validate_layout
 
 SEAM = 1.02  # Khe giữa hai ô mẫu, lớn hơn 1 mm để chừa sai số làm tròn.
 SEPARATION = 1.022  # Khe Sparrow giữ giữa hai mảnh và giữa mảnh với mép dải.
+# Pha nén: Sparrow nén tiếp cả dải n+1 bộ, khởi đầu từ các ô đã ghép (cần spyrrow vá, scripts/patch_spyrrow.py).
+SQUEEZE_SEPARATION = 1.015  # Nhỏ hơn SEAM và SEPARATION để lời giải khởi đầu chắc chắn hợp lệ với Sparrow.
+SQUEEZE_SLACK = 1.0  # Khe thêm giữa hai ô trong lời giải khởi đầu: hình tròn của Sparrow là đa giác 32 cạnh to hơn.
+SQUEEZE_REACH = 1.04  # Chỉ nén khi dãy ô n+1 bộ dài hơn tấm vải không quá 4%.
+try:
+    spyrrow.StripPackingSolution(1.0, [])
+    CAN_SQUEEZE = True
+except TypeError:
+    CAN_SQUEEZE = False
 # Chọn trên bộ train ngoài 40 bộ báo cáo (benchmark_tile_density.py): Sparrow kiên nhẫn hơn với một độ dài,
 # lấy nhiều mẫu vị trí hơn và lấp các rãnh lõm hẹp, ô mẫu dày hơn ~0,2% mỗi thay đổi.
 SPARROW_OPTIONS = dict(iter_no_imprv_limit=100, strike_limit=2, n_container_samples=80, n_focussed_samples=40,
@@ -28,21 +38,52 @@ ITEMS_PER_TILE = 56  # Sparrow hội tụ tốt trong vài chục giây với kh
 class Tile:
     """Một ô `sets` bộ nằm trong [0, extent] × [0, W], kèm bản xoay 180° quanh tâm ô."""
 
-    def __init__(self, sets, extent, layout, pieces, width):
+    def __init__(self, sets, extent, layout, pieces, width, placed=()):
         self.sets, self.extent = sets, extent
-        self.variants = [layout, _turn(layout, pieces, extent, width)]
+        tops = [y for placement in layout["placements"] for y in _ys(placement, pieces)]
+        top = max(max(tops), width - 0.01)  # Lật trong [0, top]: hai bản cùng khung y để ghép và để nén.
+        self.variants = [layout, _turn(layout, pieces, extent, top)]
         self.shapes = [_shapes(variant, pieces) for variant in self.variants]
+        # (mã mảnh, góc, x, y) theo khung của layout, để dựng lời giải khởi đầu cho pha nén.
+        self.placed = [_placed_in_layout(placed, layout, pieces)] if placed else []
+        if self.placed:
+            self.placed.append([(pid, angle if pieces[pid].radius else (angle + 180) % 360, extent - x, top - y)
+                                for pid, angle, x, y in self.placed[0]])
 
 
-def _turn(layout, pieces, extent, width):
+def _ys(placement, pieces):
+    if "center" in placement:
+        radius = pieces[placement["piece_id"]].radius
+        return [placement["center"][1] - radius, placement["center"][1] + radius]
+    return [y for _, y in placement["vertices"]]
+
+
+def _placed_in_layout(placed, layout, pieces):
+    """Dời góc đặt của Sparrow về khung của layout đã xuất (export_sparrow trừ đi mép trái và mép dưới)."""
+    item, first = placed[0], layout["placements"][0]
+    piece = pieces[item.id]
+    if piece.radius:
+        reference = item.translation
+        exported = first["center"]
+    else:
+        t = math.radians(item.rotation)
+        vx, vy = piece.vertices[0]
+        reference = (item.translation[0] + vx * math.cos(t) - vy * math.sin(t),
+                     item.translation[1] + vx * math.sin(t) + vy * math.cos(t))
+        exported = first["vertices"][0]
+    dx, dy = reference[0] - exported[0], reference[1] - exported[1]
+    return [(p.id, p.rotation, p.translation[0] - dx, p.translation[1] - dy) for p in placed]
+
+
+def _turn(layout, pieces, extent, top):
     turned = []
     for placement in layout["placements"]:
         moved = dict(placement)
         if "center" in placement:
             x, y = placement["center"]
-            moved["center"] = [round(extent - x, 9), round(width - y, 9)]
+            moved["center"] = [round(extent - x, 9), round(top - y, 9)]
         else:
-            moved["vertices"] = [[round(extent - x, 9), round(width - y, 9)] for x, y in placement["vertices"]]
+            moved["vertices"] = [[round(extent - x, 9), round(top - y, 9)] for x, y in placement["vertices"]]
         turned.append(moved)
     return {"placements": turned}
 
@@ -139,7 +180,37 @@ def _solve_one(problem, pieces, sets, seconds, seed, workers, tiles, slot):
         return
     extent = max(right_edge(placement, pieces) for placement in layout["placements"])
     if validate_layout({**problem, "L": math.ceil(extent)}, layout)["valid"]:
-        tiles[slot] = Tile(sets, extent, layout, pieces, width)
+        tiles[slot] = Tile(sets, extent, layout, pieces, width, result.placed_items)
+
+
+def _squeeze(problem, pieces, tiles, offsets, variants, seconds, workers, seed):
+    """Nén cả dãy ô bằng Sparrow, khởi đầu từ chính dãy đó; trả layout đã xuất hoặc None."""
+    width, sep = problem["W"], SQUEEZE_SEPARATION
+    margin = sep + 0.003
+    placed, right = [], 0.0
+    for index, (tile, offset, variant) in enumerate(zip(tiles, offsets, variants)):
+        shift = offset + index * SQUEEZE_SLACK + margin
+        placed += [spyrrow.PlacedItem(pid, (x + shift, y + margin), angle) for pid, angle, x, y in tile.placed[variant]]
+        right = shift + tile.extent
+    start = spyrrow.StripPackingSolution(right + margin + SQUEEZE_SLACK, placed)
+    sets = sum(tile.sets for tile in tiles)
+    instance = _strip_instance(pieces, sets, width - 0.01 + 2 * margin, aligned_orientations(pieces))
+    options = {k: v for k, v in SPARROW_OPTIONS.items() if k != "narrow_concavity_cutoff"}
+    config = spyrrow.StripPackingConfig(total_computation_time=seconds, min_items_separation=sep,
+                                        num_workers=workers, seed=seed, early_termination=False,
+                                        poly_simpl_tolerance=None, **options)
+    try:
+        result = instance.solve(config, initial_solution=start)
+    except (ValueError, RuntimeError) as error:
+        _debug(f"nén {sets} bộ: lỗi {error}")
+        return None
+    _debug(f"nén {sets} bộ: dải {right + margin + SQUEEZE_SLACK:.1f} -> {result.width:.1f} mm")
+    return export_sparrow(result.placed_items, pieces)
+
+
+def _debug(message):
+    if os.environ.get("TILE_DEBUG"):
+        print(message, file=sys.stderr, flush=True)
 
 
 def _plans(library, main, length):
@@ -176,6 +247,15 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
     chain = Chain()
     found = 0
     seeds = iter(range(501, 10**6))
+    lock = Lock()
+    squeezer = None
+
+    def accept(solution, report):
+        nonlocal found
+        with lock:
+            if report["valid"] and report["n"] > found:
+                found = report["n"]
+                keep((solution, report))
 
     def density(sets):
         return sets * set_area / (library[sets].extent * width)
@@ -198,9 +278,33 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
             solution = _layout(tiles, offsets, variants)
             report = validate_layout(problem, solution)
             if report["valid"] and report["n"] == total:
-                found = total
-                keep((solution, report))
+                accept(solution, report)
                 return
+
+    def squeeze_target():
+        """Dãy ô ngắn nhất chứa thêm một bộ, nếu nó dài hơn tấm vải không quá SQUEEZE_REACH."""
+        main = max(library, key=density)
+        target = max(found, known_count()) + 1
+        best = None
+        candidates = [order for total, order in _plans(library, main, length * SQUEEZE_REACH) if total == target]
+        for order in candidates[:40]:
+            tiles = [library[k] for k in order]
+            if not all(tile.placed for tile in tiles):
+                continue
+            used, offsets, variants = chain.build(tiles)
+            if used <= length * SQUEEZE_REACH and (best is None or used < best[0]):
+                best = (used, tiles, offsets, variants)
+        return best
+
+    def run_squeeze(tiles, offsets, variants, workers_used, seed):
+        seconds = int(deadline - perf_counter() - 5)
+        if seconds < 5:
+            return
+        layout = _squeeze(problem, pieces, tiles, offsets, variants, seconds, workers_used, seed)
+        if layout is not None:
+            report = validate_layout(problem, layout)
+            _debug(f"nén xong: hợp lệ={report['valid']} n={report['n']} {report.get('error', '')}")
+            accept(layout, report)
 
     span = deadline - perf_counter()
     if span < 8:
@@ -210,6 +314,15 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
     offer(_solve_batch(problem, pieces, [(sets, next(seeds)) for sets in sizes], span * 0.5, workers, deadline))
     tried = set()
     while library and deadline - perf_counter() >= 6:
+        if CAN_SQUEEZE and squeezer is None and workers >= 2 and deadline - perf_counter() >= 20:
+            target = squeeze_target()
+            if target is not None:
+                # Nửa số luồng nén cả dải n+1 bộ đến hết giờ; nửa còn lại tiếp tục tìm ô phụ.
+                share = workers // 2
+                squeezer = Thread(target=run_squeeze, args=(*target[1:], share, next(seeds)), daemon=True)
+                squeezer.start()
+                workers -= share
+                runs = max(1, min(3, workers // 2))
         main = max(library, key=density)
         tile = library[main]
         pitch = chain.build([tile, tile])[0] - tile.extent
@@ -235,3 +348,5 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
         tried.update(goals)
         seconds = max(6, 3 + 0.25 * max(sets for sets, _ in goals) * per_set)
         offer(_solve_batch(problem, pieces, [(sets, next(seeds)) for sets, _ in goals], seconds, workers, deadline))
+    if squeezer is not None:
+        squeezer.join(max(0.0, deadline - perf_counter()))
