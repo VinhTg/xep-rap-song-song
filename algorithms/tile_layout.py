@@ -267,9 +267,7 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
     if length < width:
         return  # Dải chạy theo chiều dài; vải đứng dọc để các nhánh khác xử lý.
     workers = workers or os.cpu_count() or 1
-    # Luôn vài lượt song song kể cả máy ít luồng: mật độ ô dao động ~1% giữa các seed, nên ba lượt một luồng
-    # có lợi hơn một lượt ba luồng.
-    runs = min(3, workers)
+    runs = max(1, min(3, workers // 2))
     set_area = sum(piece.area * piece.quantity for piece in pieces.values())
     per_set = sum(piece.quantity for piece in pieces.values())
     ceiling = math.floor(length * width / set_area + EPSILON)
@@ -371,7 +369,7 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
                 squeezer = Thread(target=run_squeeze, args=(share,), daemon=True)
                 squeezer.start()
                 workers -= share
-                runs = min(3, workers)
+                runs = max(1, min(3, workers // 2))
         main = max(library, key=density)
         tile = library[main]
         pitch = chain.build([tile, tile])[0] - tile.extent
