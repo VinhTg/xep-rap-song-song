@@ -18,6 +18,10 @@ from validate_layout import EPSILON, read_problem, validate_layout
 
 SEAM = 1.02  # Khe giữa hai ô mẫu, lớn hơn 1 mm để chừa sai số làm tròn.
 SEPARATION = 1.022  # Khe Sparrow giữ giữa hai mảnh và giữa mảnh với mép dải.
+# Chọn trên bộ train ngoài 40 bộ báo cáo (benchmark_tile_density.py): Sparrow kiên nhẫn hơn với một độ dài,
+# lấy nhiều mẫu vị trí hơn và lấp các rãnh lõm hẹp, ô mẫu dày hơn ~0,2% mỗi thay đổi.
+SPARROW_OPTIONS = dict(iter_no_imprv_limit=100, strike_limit=2, n_container_samples=80, n_focussed_samples=40,
+                       narrow_concavity_cutoff=(0.01, 0.01))
 ITEMS_PER_TILE = 56  # Sparrow hội tụ tốt trong vài chục giây với khoảng 40–80 mảnh.
 
 
@@ -125,7 +129,7 @@ def _solve_one(problem, pieces, sets, seconds, seed, workers, tiles, slot):
     # nới dải mỗi mép đúng bằng khe đó để mảnh được nằm sát mép vải (lấy lại ~2 mm bề rộng).
     instance = _strip_instance(pieces, sets, width - 0.01 + 2 * SEPARATION, aligned_orientations(pieces))
     config = spyrrow.StripPackingConfig(total_computation_time=seconds, min_items_separation=SEPARATION,
-                                        num_workers=workers, seed=seed, early_termination=False)
+                                        num_workers=workers, seed=seed, early_termination=False, **SPARROW_OPTIONS)
     try:
         result = instance.solve(config)
     except (ValueError, RuntimeError):

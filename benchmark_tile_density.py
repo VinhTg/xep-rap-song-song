@@ -34,6 +34,11 @@ VARIANTS = {
     "samp": dict(items=56, n_container_samples=80, n_focussed_samples=40),
     "exact": dict(items=56, poly_simpl_tolerance=0.0),
     "concave": dict(items=56, narrow_concavity_cutoff=(0.01, 0.01)),
+    "combo": dict(items=56, iter_no_imprv_limit=100, strike_limit=2, n_container_samples=80, n_focussed_samples=40,
+                  narrow_concavity_cutoff=(0.01, 0.01)),
+    "pat2c": dict(items=56, iter_no_imprv_limit=100, strike_limit=2, narrow_concavity_cutoff=(0.01, 0.01)),
+    "pat3": dict(items=56, iter_no_imprv_limit=150, strike_limit=2),
+    "samp2": dict(items=56, n_container_samples=120, n_focussed_samples=60),
 }
 
 
@@ -58,6 +63,7 @@ def main():
     parser.add_argument("variant", choices=sorted(VARIANTS))
     parser.add_argument("output", type=Path)
     parser.add_argument("--tests", type=int, default=16)
+    parser.add_argument("--start", type=int, default=0, help="Bỏ qua chừng này bộ đầu của danh sách xáo trộn")
     parser.add_argument("--seeds", type=int, default=2)
     parser.add_argument("--seconds", type=int, default=40)
     parser.add_argument("--workers", type=int, default=3)
@@ -66,7 +72,7 @@ def main():
         paths = {Path(p).stem: p for p in archive.namelist() if "/train/" in p and p.endswith(".json")}
         pool = sorted(name for name in paths if name not in REPORTED)
         random.Random(777).shuffle(pool)
-        for name in pool[:args.tests]:
+        for name in pool[args.start:args.start + args.tests]:
             problem = json.loads(archive.read(paths[name]))
             if problem["L"] < problem["W"]:
                 continue

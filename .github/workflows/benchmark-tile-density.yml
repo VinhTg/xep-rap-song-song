@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [base, t30, t42, t72, free, free30, pat1, pat2, samp, exact, concave]
+        variant: [base, pat2, samp, concave, combo, pat2c, pat3, samp2]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -31,8 +31,8 @@ jobs:
           curl --fail --location --retry 3 --max-time 90
           --output Demo_Hackathon/ITHackathon-train-74dc598.zip
           https://codeload.github.com/miqua2308/ITHackathon/zip/74dc598ba24ae50e4b483cc6d452a932927db66c
-      - name: Đo 16 bộ train × 2 seed
-        run: python benchmark_tile_density.py "${{ matrix.variant }}" "do_day_${{ matrix.variant }}.jsonl" --tests 16 --seeds 2 --seconds 40
+      - name: Đo 16 bộ train mới × 2 seed
+        run: python benchmark_tile_density.py "${{ matrix.variant }}" "do_day_${{ matrix.variant }}.jsonl" --tests 16 --start 16 --seeds 2 --seconds 40
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
