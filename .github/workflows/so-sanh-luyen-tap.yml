@@ -1,0 +1,92 @@
+name: So sánh 3 solver trên 100 test luyện tập
+
+# Chạy khi đẩy lên nhánh đo, hoặc bấm tay khi workflow đã có trên nhánh mặc định.
+on:
+  push:
+    branches: [bench/so-sanh-khanh-luyen-tap]
+    paths: [.github/workflows/so-sanh-luyen-tap.yml, benchmark_so_sanh_luyen_tap.py, algorithms/**, solve_layout.py]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  KHANH_REF: be1ceda6388eb3b1d0894c7768fe947a9a1e0ea8
+
+jobs:
+  do:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - name: Kiểm tra quyền đọc repo của Khánh
+        env:
+          TOKEN: ${{ secrets.KHANH_READ_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Thiếu secret KHANH_READ_TOKEN (token chỉ đọc repo lenamkhanhh/ITHackPackingSolver)."
+            exit 1
+          fi
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: lenamkhanhh/ITHackPackingSolver
+          ref: ${{ env.KHANH_REF }}
+          token: ${{ secrets.KHANH_READ_TOKEN }}
+          path: khanh
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: |
+            3.12
+            3.13
+      - name: Cài thư viện cho hai solver
+        run: |
+          python3.13 -m pip install -r requirements.txt
+          python3.12 -m venv .venv-khanh
+          .venv-khanh/bin/python -m pip install -q -r khanh/requirements.lock.txt
+          chmod +x khanh/solver/PS_WARM/bin/* || true
+      - name: Chạy 5 test của phần ${{ matrix.part }}
+        timeout-minutes: 55
+        run: |
+          python3.13 benchmark_so_sanh_luyen_tap.py run ${{ matrix.part }} 20 .venv-khanh/bin/python khanh "phan_${{ matrix.part }}.jsonl"
+          test "$(wc -l < "phan_${{ matrix.part }}.jsonl")" -eq 5
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: phan-${{ matrix.part }}
+          path: phan_${{ matrix.part }}.jsonl
+          if-no-files-found: error
+          retention-days: 30
+
+  bao-cao:
+    needs: do
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: phan-*
+          path: parts
+      - name: Gộp và viết báo cáo
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python benchmark_so_sanh_luyen_tap.py report parts ket-qua
+          cat ket-qua/so-sanh-luyen-tap-100.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: so-sanh-luyen-tap-100
+          path: ket-qua
+          retention-days: 30
