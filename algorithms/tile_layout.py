@@ -22,8 +22,9 @@ SEPARATION = 1.022  # Khe Sparrow giữ giữa hai mảnh và giữa mảnh vớ
 # Pha nén: Sparrow nén tiếp cả dải n+1 bộ, khởi đầu từ các ô đã ghép (cần spyrrow vá, scripts/patch_spyrrow.py).
 SQUEEZE_SEPARATION = 1.015  # Nhỏ hơn SEAM và SEPARATION để lời giải khởi đầu chắc chắn hợp lệ với Sparrow.
 SQUEEZE_SLACK = 1.0  # Khe thêm giữa hai ô khi có hình tròn: Sparrow dùng đa giác 32 cạnh to hơn hình tròn thật.
-# Chỉ nén khi dãy ô n+1 bộ dài hơn tấm vải không quá 2%: trên 40 bộ đo, ~45 giây nén cả dải chỉ bớt 10-90 mm.
-SQUEEZE_REACH = 1.02
+# Chỉ nén khi dãy ô n+1 bộ dài hơn tấm vải không quá 1%: trên 40 bộ đo, ~45 giây nén chỉ bớt 0-90 mm,
+# thường dưới 20 mm, nên dãy dư nhiều hơn để luồng cho việc tìm ô phụ.
+SQUEEZE_REACH = 1.01
 SQUEEZE_ROUND = 12  # Giây mỗi vòng nén; sau mỗi vòng ghép lại các nhóm để xem đã vừa tấm vải chưa.
 try:
     spyrrow.StripPackingSolution(1.0, [])
@@ -213,10 +214,7 @@ class _Group:
 
     def step(self, seconds, seed):
         options = {k: v for k, v in SPARROW_OPTIONS.items() if k != "narrow_concavity_cutoff"}
-        # Gần như chỉ nén: pha thăm dò của Sparrow thu hẹp dải theo bước lớn và bắt đầu lại mỗi vòng,
-        # nên với 80% thời gian mặc định nó gần như không bớt được mm nào của dãy đã chặt.
-        config = spyrrow.StripPackingConfig(exploration_time=1, compression_time=max(1, seconds - 1),
-                                            min_items_separation=SQUEEZE_SEPARATION,
+        config = spyrrow.StripPackingConfig(total_computation_time=seconds, min_items_separation=SQUEEZE_SEPARATION,
                                             num_workers=1, seed=seed, early_termination=False,
                                             poly_simpl_tolerance=None, **options)
         try:
@@ -269,7 +267,9 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
     if length < width:
         return  # Dải chạy theo chiều dài; vải đứng dọc để các nhánh khác xử lý.
     workers = workers or os.cpu_count() or 1
-    runs = max(1, min(3, workers // 2))
+    # Luôn vài lượt song song kể cả máy ít luồng: mật độ ô dao động ~1% giữa các seed, nên ba lượt một luồng
+    # có lợi hơn một lượt ba luồng.
+    runs = min(3, workers)
     set_area = sum(piece.area * piece.quantity for piece in pieces.values())
     per_set = sum(piece.quantity for piece in pieces.values())
     ceiling = math.floor(length * width / set_area + EPSILON)
@@ -371,7 +371,7 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
                 squeezer = Thread(target=run_squeeze, args=(share,), daemon=True)
                 squeezer.start()
                 workers -= share
-                runs = max(1, min(3, workers // 2))
+                runs = min(3, workers)
         main = max(library, key=density)
         tile = library[main]
         pitch = chain.build([tile, tile])[0] - tile.extent
