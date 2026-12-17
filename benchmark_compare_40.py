@@ -47,7 +47,7 @@ def measure(solver, name, data, directory, minhkoy_dir):
         checked = validate_layout(problem, json.loads(output.read_bytes()))
     if run is not None:
         # Dòng gỡ lỗi của pha nén (TILE_DEBUG=1), để biết nén có chạy và nén được bao nhiêu.
-        checked["log"] = [line for line in run.stderr.decode(errors="replace").splitlines() if line.startswith("nén")]
+        checked["log"] = [line for line in run.stderr.decode(errors="replace").splitlines() if line.strip().startswith(("nén", "vòng", "vừa"))]
     return {"solver": solver, "test": name, "seconds": round(seconds, 2), **checked}
 
 
