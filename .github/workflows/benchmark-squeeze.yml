@@ -1,0 +1,49 @@
+name: So các kiểu nén trên cùng dãy ô
+
+on:
+  push:
+    branches: ['bench/tile-*']
+    paths: ['benchmark_squeeze.py', '.github/workflows/benchmark-squeeze.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  squeeze:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Cài thư viện
+        run: python -m pip install -r requirements.txt
+      - name: Dùng lại bản build spyrrow
+        uses: actions/cache@v4
+        with:
+          path: _spyrrow
+          key: spyrrow-0.10.0-${{ hashFiles('scripts/patch_spyrrow.py', 'scripts/build_spyrrow.sh') }}
+      - name: Build spyrrow đã vá
+        run: bash scripts/build_spyrrow.sh
+      - name: Tải bộ huấn luyện của ban tổ chức
+        run: >-
+          curl --fail --location --retry 3 --max-time 90
+          --output Demo_Hackathon/ITHackathon-train-74dc598.zip
+          https://codeload.github.com/miqua2308/ITHackathon/zip/74dc598ba24ae50e4b483cc6d452a932927db66c
+      - name: Nén 3 bộ train mới bằng mọi kiểu
+        run: python benchmark_squeeze.py "nen_${{ matrix.shard }}.jsonl" --shard ${{ matrix.shard }} 8
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: nen-${{ matrix.shard }}
+          path: nen_${{ matrix.shard }}.jsonl
+          if-no-files-found: error
+          retention-days: 30

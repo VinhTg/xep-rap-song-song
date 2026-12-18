@@ -3,7 +3,7 @@ name: Đo độ dày ô mẫu Sparrow theo cấu hình
 on:
   push:
     branches: ['bench/tile-*']
-    paths: ['benchmark_tile_density.py', '.github/workflows/benchmark-tile-density.yml', 'scripts/*spyrrow*']
+    paths: ['benchmark_tile_density.py', '.github/workflows/benchmark-tile-density.yml']
   workflow_dispatch:
 
 permissions:

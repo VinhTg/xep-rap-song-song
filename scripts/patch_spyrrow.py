@@ -7,7 +7,8 @@
    - `solve(..., overrides={...})` theo từng lần giải: `expl_step`, `expl_strikes`, `expl_iters`, `cmpr_step0`,
      `cmpr_step1`, `cmpr_decay`, `cmpr_strikes`, `cmpr_iters`, `coord_descents`, `pool_std`;
    - `spyrrow.set_tuning(name, value)` cho cả tiến trình: `eps` (độ mềm của ước lượng chồng lấn),
-     `snd_t0` và `snd_t1` (bước dời đầu và cuối của lượt tinh chỉnh cuối). Hai hằng số này nằm trong sparrow,
+     `snd_t0` và `snd_t1` (bước dời đầu và cuối của lượt tinh chỉnh cuối), `cmpr_recover` (bước nén
+     thích nghi). Các hằng số này nằm trong sparrow,
      nên sparrow (MIT, https://github.com/JeroenGar/sparrow) được vá theo và spyrrow dùng bản vá qua `[patch]`.
 
     python scripts/patch_spyrrow.py <thư mục spyrrow> <thư mục sparrow>
@@ -54,6 +55,7 @@ TUNING_RS = """
 static EPS_BITS: AtomicU32 = AtomicU32::new(0);
 static SND_T0_BITS: AtomicU32 = AtomicU32::new(0);
 static SND_T1_BITS: AtomicU32 = AtomicU32::new(0);
+static CMPR_RECOVER_BITS: AtomicU32 = AtomicU32::new(0);
 
 #[inline(always)]
 fn tuned(bits: &AtomicU32, default: f32) -> f32 {
@@ -73,11 +75,17 @@ pub fn snd_refine_tl() -> (f32, f32) {
     (tuned(&SND_T0_BITS, SND_REFINE_CD_TL_RATIOS.0), tuned(&SND_T1_BITS, SND_REFINE_CD_TL_RATIOS.1))
 }
 
+/// Số lần thất bại được xóa sau mỗi lần nén thành công; 0 là cách gốc (bước chỉ nhỏ dần rồi dừng).
+pub fn cmpr_recover() -> i32 {
+    tuned(&CMPR_RECOVER_BITS, 0.0) as i32
+}
+
 pub fn set_tuning(name: &str, value: f32) -> bool {
     let bits = match name {
         "eps" => &EPS_BITS,
         "snd_t0" => &SND_T0_BITS,
         "snd_t1" => &SND_T1_BITS,
+        "cmpr_recover" => &CMPR_RECOVER_BITS,
         _ => return false,
     };
     bits.store(value.to_bits(), Ordering::Relaxed);
@@ -94,6 +102,22 @@ def patch_sparrow(root):
         path = root / name
         path.write_text(replace_once(path.read_text(encoding="utf-8"), "* OVERLAP_PROXY_EPSILON_DIAM_RATIO;",
                                      "* crate::consts::overlap_proxy_eps();"), encoding="utf-8")
+    # Bước nén thích nghi: thành công thì bước lớn lại, thất bại thì nhỏ đi, và không bỏ cuộc khi chạm bước nhỏ nhất.
+    compress = root / "src" / "optimizer" / "compress.rs"
+    text = compress.read_text(encoding="utf-8")
+    text = replace_once(text, "config.shrink_range.0 * r.powi(n_failed_attempts)", """{
+                    let step = config.shrink_range.0 * r.powi(n_failed_attempts);
+                    if crate::consts::cmpr_recover() > 0 { step.clamp(config.shrink_range.1, 0.02) } else { step }
+                }""")
+    text = replace_once(text, "                best_sol = compacted_sol;\n",
+                        "                best_sol = compacted_sol;\n"
+                        "                if step < 0.02 { n_failed_attempts -= crate::consts::cmpr_recover(); }\n")
+    text = replace_once(text, "                n_failed_attempts += 1;\n", """                // Không đếm quá mức bước nhỏ nhất, để một lần thành công làm bước lớn lại ngay.
+                if crate::consts::cmpr_recover() == 0 || step > config.shrink_range.1 {
+                    n_failed_attempts += 1;
+                }
+""")
+    compress.write_text(text, encoding="utf-8")
     search = root / "src" / "sample" / "search.rs"
     text = search.read_text(encoding="utf-8")
     text = replace_once(text, "item_min_dim * SND_REFINE_CD_TL_RATIOS.0,", "item_min_dim * crate::consts::snd_refine_tl().0,")

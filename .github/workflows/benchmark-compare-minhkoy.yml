@@ -3,7 +3,7 @@ name: So với minhkoytech trên 40 bộ train
 on:
   push:
     branches: ['bench/tile-*']
-    paths: ['algorithms/**', 'solve_layout.py', 'benchmark_compare_40.py', 'scripts/*spyrrow*']
+    paths: ['algorithms/**', 'solve_layout.py', 'benchmark_compare_40.py']
   workflow_dispatch:
     inputs:
       solvers:
