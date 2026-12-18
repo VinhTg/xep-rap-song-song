@@ -14,6 +14,50 @@ python benchmark_practice_timed.py ket_qua_1000.jsonl --all --workers 1
 
 Mỗi ca gọi `solve_layout.py --timed` và chấm lại JSON kết quả. `--workers 1` chạy tuần tự từng ca. Mỗi lượt solver có thể dùng hai tiến trình tìm kiếm. Tăng số worker để chạy nhiều ca đồng thời nếu máy còn tài nguyên. Khi so sánh phiên bản, dùng cùng số worker, cấu hình máy và bộ đầu vào.
 
+Thêm `--all --shard 1 20` để chỉ chạy phần đầu tiên trong 20 phần. Trên GitHub Actions, chạy workflow **Benchmark 1.000 test** và chọn bộ `luyen-tap`.
+
+### Kết quả 1.000 đề luyện tập
+
+TileSqueeze (`--timed`) chạy ngày 18/12/2026 trên Ubuntu 24.04, 4 vCPU, Python 3.13, spyrrow 0.10.0 đã vá và commit `672f08f`. Phần thuật toán giống lượt đo [1.000 test ban tổ chức](#kết-quả-1000-test-ban-tổ-chức). Kết quả dùng checker luyện tập trong repo. [Lượt chạy GitHub Actions](https://github.com/VinhTg/xep-rap-song-song/actions/runs/50330371699)
+
+| Chỉ số | Kết quả |
+| --- | ---: |
+| Ca hợp lệ và trong 120 giây | 1.000/1.000 |
+| Tổng số bộ hoàn chỉnh | **37.596** |
+| Tổng WA (mm²) | 2.027.534.279,56 |
+| Tỷ lệ sử dụng vải trung bình | **77,47%** |
+| Thời gian trung vị mỗi ca | 110,81 giây |
+| Ca lâu nhất | 114,70 giây |
+
+| Nhóm (100 ca mỗi nhóm) | Số bộ | Vải dùng trung bình | Ca thấp nhất |
+| --- | ---: | ---: | ---: |
+| Đỉnh thẳng hàng | 9.469 | 96,32% | 93,85% |
+| Xoay chéo | 2.237 | 90,18% | 79,34% |
+| Rập trái phải | 3.713 | 88,01% | 80,69% |
+| Răng lồng | 2.892 | 87,82% | 77,52% |
+| Nhiều loại | 4.565 | 81,26% | 73,70% |
+| Lưới tròn | 1.335 | 78,37% | 64,56% |
+| Biên nhiều đỉnh | 5.220 | 77,58% | 73,78% |
+| Tròn trong rập L | 5.965 | 70,07% | 52,07% |
+| Tròn khe 1 mm | 308 | 62,54% | 46,59% |
+| Chênh kích thước | 1.892 | 42,57% | 12,90% |
+
+100 ca phân tầng ở mục dưới từng được xem khi sửa lỗi solver. Tính riêng trong lượt này, 100 ca đó đạt 77,85% và 900 ca còn lại đạt 77,43%. [Kết quả từng ca](benchmark-luyen-tap-1000-2026-12-18.jsonl)
+
+### So với minhkoytech trên 100 đề luyện tập
+
+Hai solver chạy ngày 18/12/2026 trong cùng [lượt GitHub Actions](https://github.com/VinhTg/xep-rap-song-song/actions/runs/50316749581), trên 100 ca chọn ngẫu nhiên theo nhóm (10 ca mỗi nhóm), cùng loại máy, hạn giờ và checker. Phía [minhkoytech](https://github.com/minhkoytech/it-hackathon-2026-nesting) dùng v16, commit `11bf166`.
+
+| Chỉ số | TileSqueeze | minhkoytech v16 |
+| --- | ---: | ---: |
+| Ca hợp lệ | 100/100 | 100/100 |
+| Tổng số bộ | **3.985** | 3.722 |
+| Tỷ lệ sử dụng vải trung bình | **77,70%** | 66,04% |
+| Số ca nhiều bộ hơn (39 ca bằng nhau) | **47** | 14 |
+| Thời gian trung bình | 111,1 giây | **81,3 giây** |
+
+Phần lớn chênh lệch nằm ở nhóm xoay chéo (86,07% so với 26,14%) và tròn khe 1 mm (66,69% so với 18,33%). Bỏ hai nhóm này, tỷ lệ là 78,02% so với 76,99%. TileSqueeze kém hơn ở nhóm chênh kích thước (44,77% so với 46,23%) và biên nhiều đỉnh (77,16% so với 77,68%). [Kết quả từng ca](benchmark-tilesqueeze-minhkoytech-100-2026-12-18.jsonl)
+
 ## Kết quả và chạy tiếp
 
 - Tệp `.jsonl` ghi một dòng mỗi ca, gồm số bộ `n`, diện tích thừa `WA`, thời gian `seconds`, tính hợp lệ `valid` và thông tin đối chiếu đầu vào.
@@ -31,7 +75,7 @@ python benchmark_random_timed.py ket_qua_train_60.jsonl --workers 1
 
 Dùng `--solver` để chỉ định đường dẫn tới một bản `solve_layout.py` khác. Lệnh đo 60 ca yêu cầu tên đầu ra mới cho mỗi lần chạy.
 
-Workflow **Benchmark 1.000 test ban tổ chức** tải bộ huấn luyện từ commit ở trên và build spyrrow đã vá rồi chạy 20 phần song song, mỗi phần 50 ca với một worker. Khi hoàn tất, tải **benchmark-btc-1000** trong mục **Artifacts** của lượt chạy GitHub Actions. Gói chứa 20 tệp JSONL, mỗi tệp ghi kết quả từng ca. Khi chạy cục bộ, thêm `--all` để đo cả bộ hoặc `--all --shard 1 20` để đo phần đầu tiên.
+Workflow **Benchmark 1.000 test** với bộ `btc` tải bộ huấn luyện từ commit ở trên và build spyrrow đã vá rồi chạy 20 phần song song, mỗi phần 50 ca với một worker. Khi hoàn tất, tải **benchmark-btc-1000** (bộ `luyen-tap`: **benchmark-luyen-tap-1000**) trong mục **Artifacts** của lượt chạy GitHub Actions. Gói chứa 20 tệp JSONL, mỗi tệp ghi kết quả từng ca. Khi chạy cục bộ, thêm `--all` để đo cả bộ hoặc `--all --shard 1 20` để đo phần đầu tiên.
 
 ### Kết quả 1.000 test ban tổ chức
 
