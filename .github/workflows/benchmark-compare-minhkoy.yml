@@ -7,8 +7,8 @@ on:
   workflow_dispatch:
     inputs:
       solvers:
-        description: 'Danh sách JSON các solver cần chạy: ours, minhkoy'
-        default: '["ours","minhkoy"]'
+        description: 'Danh sách JSON các solver cần chạy: tilesqueeze, minhkoy'
+        default: '["tilesqueeze","minhkoy"]'
 
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        solver: ${{ fromJSON(inputs.solvers || '["ours"]') }}
+        solver: ${{ fromJSON(inputs.solvers || '["tilesqueeze"]') }}
         suite: [train40, holdout]
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
@@ -57,13 +57,13 @@ jobs:
           python -m pip install numpy shapely
           bash _mk/scripts/build_sparrow.sh --simd
       - name: Dùng lại bản build spyrrow
-        if: matrix.solver == 'ours'
+        if: matrix.solver == 'tilesqueeze'
         uses: actions/cache@v4
         with:
           path: _spyrrow
           key: spyrrow-0.10.0-${{ hashFiles('scripts/patch_spyrrow.py', 'scripts/build_spyrrow.sh') }}
       - name: Build spyrrow đã vá (dựng lời giải khởi đầu, SIMD)
-        if: matrix.solver == 'ours'
+        if: matrix.solver == 'tilesqueeze'
         run: bash scripts/build_spyrrow.sh
       - name: Chạy và chấm 4 bộ
         timeout-minutes: 15

@@ -5,6 +5,10 @@ on:
     branches: ['bench/tile-*']
     paths: ['.github/workflows/benchmark-practice-3.yml']
   workflow_dispatch:
+    inputs:
+      solvers:
+        description: 'Danh sách JSON các solver cần chạy: tilesqueeze, minhkoy, old'
+        default: '["tilesqueeze","minhkoy"]'
 
 permissions:
   contents: read
@@ -16,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        solver: [ours]  # old và minhkoy: run 50203387056 (mã của họ không đổi). Lượt 5
+        solver: ${{ fromJSON(inputs.solvers || '["tilesqueeze","minhkoy"]') }}
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@v6
@@ -54,13 +58,13 @@ jobs:
           python -m pip install numpy shapely
           bash _mk/scripts/build_sparrow.sh --simd
       - name: Dùng lại bản build spyrrow
-        if: matrix.solver == 'ours'
+        if: matrix.solver == 'tilesqueeze'
         uses: actions/cache@v4
         with:
           path: _spyrrow
           key: spyrrow-0.10.0-${{ hashFiles('scripts/patch_spyrrow.py', 'scripts/build_spyrrow.sh') }}
       - name: Build spyrrow đã vá (dựng lời giải khởi đầu, SIMD)
-        if: matrix.solver == 'ours'
+        if: matrix.solver == 'tilesqueeze'
         run: bash scripts/build_spyrrow.sh
       - name: Chạy và chấm 10 test
         timeout-minutes: 25

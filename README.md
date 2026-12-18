@@ -52,6 +52,6 @@ python validate_layout.py examples/vi_du_input.json examples/khe_1mm.json
 
 Các kết quả trong repo được đánh giá bằng checker luyện tập. Chế độ `--timed` trả bố trí hợp lệ tốt nhất tìm được trong thời gian chạy.
 
-Trên [1.000 test huấn luyện do ban tổ chức công bố](docs/benchmark.md#kết-quả-1000-test-ban-tổ-chức), chế độ `--timed` đạt **19.237 bộ hoàn chỉnh**, dùng trung bình **83,00% tấm vải**, với **1.000/1.000 ca hợp lệ trong 120 giây** theo checker của repo. Bản đo ngày 12/12/2026 đạt 17.958 bộ và 77,46%.
+Trên [1.000 test huấn luyện do ban tổ chức công bố](docs/benchmark.md#kết-quả-1000-test-ban-tổ-chức), thuật toán **TileSqueeze** của chế độ `--timed` (ghép ô mẫu rồi nén dãy n+1 bộ) đạt **19.237 bộ hoàn chỉnh**, dùng trung bình **83,00% tấm vải**, với **1.000/1.000 ca hợp lệ trong 120 giây** theo checker của repo. Bản đo ngày 12/12/2026 đạt 17.958 bộ và 77,46%.
 
 Kết quả này dùng spyrrow đã vá, cài bằng `bash scripts/build_spyrrow.sh` (cần Rust và mạng). Nếu chỉ cài `requirements.txt`, solver vẫn chạy nhưng bỏ qua bước ép dải, nên có thể xếp được ít bộ hơn.
