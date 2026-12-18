@@ -63,9 +63,11 @@ def squeeze(job):
     config = spyrrow.StripPackingConfig(total_computation_time=None, exploration_time=explore, compression_time=seconds - explore,
                                         min_items_separation=tl.SQUEEZE_SEPARATION, num_workers=1, seed=5,
                                         early_termination=False, poly_simpl_tolerance=None, **options)
-    start = group.state.width
+    start = group.extent + 2 * margin + 0.01
+    state = spyrrow.StripPackingSolution(start, [spyrrow.PlacedItem(pid, (x + margin, y + margin), angle)
+                                                 for pid, angle, x, y in group.placed])
     try:
-        result = instance.solve(config, initial_solution=group.state, 
+        result = instance.solve(config, initial_solution=state, 
                                 overrides=dict(variant["overrides"], cmpr_recover=variant.get("recover", 0)))
     except (ValueError, RuntimeError) as error:
         return dict(variant=name, error=str(error)[:200])

@@ -198,44 +198,47 @@ class _Group:
     Lời giải của vòng trước làm điểm khởi đầu cho vòng sau, nên nén cộng dồn mà không phải dựng lại.
     """
 
-    def __init__(self, problem, pieces, tiles, offsets, variants):
-        sep = SQUEEZE_SEPARATION
-        margin = sep + 0.003
+    def __init__(self, problem, pieces, tiles, offsets, variants, rounds=0):
         slack = SQUEEZE_SLACK if any(piece.radius for piece in pieces.values()) else 0.0
-        placed, right = [], 0.0
+        self.placed, self.extent = [], 0.0  # Khung của nhóm: mép trái và mép dưới ở 0.
         for index, (tile, offset, variant) in enumerate(zip(tiles, offsets, variants)):
-            shift = offset - offsets[0] + index * slack + margin
-            placed += [spyrrow.PlacedItem(pid, (x + shift, y + margin), angle)
-                       for pid, angle, x, y in tile.placed[variant]]
-            right = shift + tile.extent
+            shift = offset - offsets[0] + index * slack
+            self.placed += [(pid, angle, x + shift, y) for pid, angle, x, y in tile.placed[variant]]
+            self.extent = shift + tile.extent
         self.problem, self.pieces, self.tiles = problem, pieces, list(tiles)
         self.sets = sum(tile.sets for tile in tiles)
-        self.state = spyrrow.StripPackingSolution(right + margin + 0.01, placed)
-        self.instance = _strip_instance(pieces, self.sets, problem["W"] - 0.01 + 2 * margin,
-                                        {pid: None for pid in pieces})  # Xoay liên tục: lách được vài phần độ.
         self.tile = None
-        self.separation = sep
+        self.rounds = rounds  # Số vòng nén mà các mảnh đã trải qua.
 
     def line(self):
         return [self.tile] if self.tile else self.tiles
 
-    def step(self, seconds, seed):
+    def step(self, seconds, seed, workers=1):
+        # Lời giải xuất ra bị làm tròn, nên mỗi vòng giữ khe giữa các mảnh nhỏ hơn 0,001 mm và nới mép dải 0,0003 mm
+        # để Sparrow không coi nó là chồng mảnh. Dải không bao giờ cho mảnh vượt quá khổ vải.
+        separation = max(1.004, SQUEEZE_SEPARATION - 0.001 * self.rounds)
+        slack = min(0.0048, 0.003 + 0.0003 * self.rounds)
+        margin = separation + slack
+        state = spyrrow.StripPackingSolution(self.extent + 2 * margin + 0.01, [
+            spyrrow.PlacedItem(pid, (x + margin, y + margin), angle) for pid, angle, x, y in self.placed])
+        # Xoay liên tục: mảnh lách được vài phần độ.
+        instance = _strip_instance(self.pieces, self.sets, self.problem["W"] - 0.01 + 2 * margin,
+                                   {pid: None for pid in self.pieces})
         options = {k: v for k, v in SPARROW_OPTIONS.items() if k != "narrow_concavity_cutoff"}
         config = spyrrow.StripPackingConfig(total_computation_time=None, exploration_time=1,
-                                            compression_time=max(1, seconds - 1),
-                                            min_items_separation=self.separation, num_workers=1, seed=seed,
-                                            early_termination=False, poly_simpl_tolerance=None, **options)
+                                            compression_time=max(1, seconds - 1), min_items_separation=separation,
+                                            num_workers=workers, seed=seed, early_termination=False,
+                                            poly_simpl_tolerance=None, **options)
         try:
-            result = self.instance.solve(config, initial_solution=self.state, overrides=SQUEEZE_OVERRIDES)
+            result = instance.solve(config, initial_solution=state, overrides=SQUEEZE_OVERRIDES)
         except (ValueError, RuntimeError) as error:
             _debug(f"nén {self.sets} bộ: lỗi {error}")
             return
-        self.state = result
-        # Lời giải xuất ra bị làm tròn; vòng sau giữ khe nhỏ hơn chút để Sparrow không coi nó là chồng mảnh.
-        self.separation = max(1.005, self.separation - 0.001)
         layout = export_sparrow(result.placed_items, self.pieces)
-        extent = max(right_edge(placement, self.pieces) for placement in layout["placements"])
-        self.tile = Tile(self.sets, extent, layout, self.pieces, self.problem["W"], result.placed_items)
+        self.extent = max(right_edge(placement, self.pieces) for placement in layout["placements"])
+        self.tile = Tile(self.sets, self.extent, layout, self.pieces, self.problem["W"], result.placed_items)
+        self.placed = self.tile.placed[0]
+        self.rounds += 1
 
 
 def _split(tiles, offsets, variants, parts):
