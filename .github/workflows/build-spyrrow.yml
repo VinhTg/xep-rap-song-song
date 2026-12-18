@@ -1,0 +1,44 @@
+name: Build spyrrow đã vá (Windows và Linux)
+
+on:
+  push:
+    branches: ['bench/tile-*']
+    paths: ['.github/workflows/build-spyrrow.yml', 'scripts/*spyrrow*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt
+      - name: Build, cài và thử import
+        run: bash scripts/build_spyrrow.sh
+      - name: Chạy solver trên đề mẫu
+        run: |
+          python solve_layout.py --timed examples/vi_du_input.json ket_qua.json
+          python validate_layout.py --help | head -5 || true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: spyrrow-va-${{ matrix.os }}
+          path: _spyrrow/dist/*.whl
+          if-no-files-found: error
+          retention-days: 90
