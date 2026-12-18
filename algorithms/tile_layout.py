@@ -22,9 +22,9 @@ SEPARATION = 1.022  # Khe Sparrow giữ giữa hai mảnh và giữa mảnh vớ
 # Pha nén: Sparrow nén tiếp cả dải n+1 bộ, khởi đầu từ các ô đã ghép (cần spyrrow vá, scripts/patch_spyrrow.py).
 SQUEEZE_SEPARATION = 1.015  # Nhỏ hơn SEAM và SEPARATION để lời giải khởi đầu chắc chắn hợp lệ với Sparrow.
 SQUEEZE_SLACK = 1.0  # Khe thêm giữa hai ô khi có hình tròn: Sparrow dùng đa giác 32 cạnh to hơn hình tròn thật.
-# Chỉ nén khi dãy ô n+1 bộ dài hơn tấm vải không quá 1%: trên 40 bộ đo, ~45 giây nén chỉ bớt 0-90 mm,
-# thường dưới 20 mm, nên dãy dư nhiều hơn để luồng cho việc tìm ô phụ.
-SQUEEZE_REACH = 1.01
+# Chỉ nén khi dãy ô n+1 bộ dài hơn tấm vải không quá 1,5%: nén nhảy thẳng tới đích bớt được tới ~65 mm
+# trên 40 bộ đo; dãy dư nhiều hơn thì để luồng cho việc tìm ô phụ.
+SQUEEZE_REACH = 1.015
 SQUEEZE_ROUND = 12  # Giây mỗi vòng nén; sau mỗi vòng ghép lại các nhóm để xem đã vừa tấm vải chưa.
 try:
     spyrrow.StripPackingSolution(1.0, [])
@@ -210,23 +210,27 @@ class _Group:
                        for pid, angle, x, y in tile.placed[variant]]
             right = shift + tile.extent
         self.problem, self.pieces, self.tiles = problem, pieces, list(tiles)
+        self.span = right - margin
         self.sets = sum(tile.sets for tile in tiles)
         self.state = spyrrow.StripPackingSolution(right + margin + 0.01, placed)
         self.instance = _strip_instance(pieces, self.sets, problem["W"] - 0.01 + 2 * margin,
                                         aligned_orientations(pieces))
         self.tile = None
-        self.goal = goal  # Độ dài nhóm cần đạt để cả dãy vừa tấm vải.
+        self.goal = goal  # Độ dài nhóm cần đạt để cả dãy vừa tấm vải; đặt lại trước mỗi vòng.
         self.failures = 0
 
     def line(self):
         return [self.tile] if self.tile else self.tiles
+
+    def extent(self):
+        return self.tile.extent if self.tile else self.span
 
     def step(self, seconds, seed):
         options = {k: v for k, v in SPARROW_OPTIONS.items() if k != "narrow_concavity_cutoff"}
         config = spyrrow.StripPackingConfig(total_computation_time=seconds, min_items_separation=SQUEEZE_SEPARATION,
                                             num_workers=1, seed=seed, early_termination=False,
                                             poly_simpl_tolerance=None, **options)
-        before = self.tile.extent if self.tile else self.state.width
+        before = self.extent()
         overrides = None
         if CAN_TUNE:
             # Nhảy thẳng tới độ dài đích thay vì co 0,1% mỗi lần; mỗi vòng hụt thì nhảy ngắn lại một nửa.
@@ -357,11 +361,12 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
                 used, tiles, offsets, variants = target
                 goal = max(found, known_count()) + 1
                 parts_of_line = _split(tiles, offsets, variants, parts)
-                # Mỗi nhóm phải bớt phần dư của cả dãy theo tỉ lệ độ dài của nó, thêm 1 mm dự phòng cho khe nối.
-                ratio = (length - 1) / used
-                groups = [_Group(problem, pieces, *part, goal=(part[1][-1] - part[1][0] + part[0][-1].extent) * ratio)
-                          for part in parts_of_line]
+                groups = [_Group(problem, pieces, *part, goal=0.0) for part in parts_of_line]
                 _debug(f"nén {goal} bộ: dãy {used:.1f}/{length} mm, {len(groups)} vùng")
+            # Chia lại phần còn thiếu theo độ dài hiện tại của từng nhóm: nhóm đã nén dư bù cho nhóm đang kẹt.
+            ratio = (length - 1) / used
+            for group in groups:
+                group.goal = group.extent() * ratio
             seconds = int(min(SQUEEZE_ROUND, deadline - perf_counter() - 5))
             threads = [Thread(target=group.step, args=(seconds, next(seeds))) for group in groups]
             for thread in threads:

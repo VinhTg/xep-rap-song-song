@@ -101,7 +101,9 @@ def strip_worker(problem, initial, deadline, output, latest):
             # Ô mẫu Sparrow ghép dọc tấm vải dùng gần hết ngân sách; chừa một lõi cho tiến trình chính.
             search_tiles(problem, deadline - 2, keep, known_count=lambda: incumbent()[1]["n"],
                          workers=max(1, (os.cpu_count() or 2) - 1))
-            return
+            if deadline - perf_counter() < 20:
+                return
+            # Ô mẫu bỏ cuộc sớm (ví dụ mảnh chỉ vừa khổ vải khi xoay đúng một góc lẻ): dùng các bước cũ.
         keep(improve_raster(problem, *best, deadline=min(deadline - 3, perf_counter() + 13), on_improvement=keep))
         keep(improve_raster(problem, *incumbent(), deadline=min(deadline - 48, perf_counter() + 39),
                             on_improvement=keep, multi_order=True))

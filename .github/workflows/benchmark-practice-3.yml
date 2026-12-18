@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        solver: [old, ours, minhkoy]
+        solver: [ours]  # old và minhkoy đã chạy ở run 50203387056, mã của họ không đổi
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@v6
