@@ -62,7 +62,7 @@ def squeeze(job):
         spyrrow.set_tuning("cmpr_recover", variant["recover"])
     explore = max(1, int(seconds * variant.get("explore", 0)))
     options = {k: v for k, v in tl.SPARROW_OPTIONS.items() if k != "narrow_concavity_cutoff"}
-    config = spyrrow.StripPackingConfig(exploration_time=explore, compression_time=seconds - explore,
+    config = spyrrow.StripPackingConfig(total_computation_time=None, exploration_time=explore, compression_time=seconds - explore,
                                         min_items_separation=tl.SQUEEZE_SEPARATION, num_workers=1, seed=5,
                                         early_termination=False, poly_simpl_tolerance=None, **options)
     start = group.state.width
