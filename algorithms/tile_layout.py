@@ -383,7 +383,8 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
     # Ô chính: thử cùng lúc vài cỡ quanh mức dự đoán, giữ cỡ có mật độ cao nhất làm ô lặp.
     # Ưu tiên cỡ dự đoán, rồi lớn hơn một bộ: khi ít luồng chỉ thử được một cỡ, đừng lấy cỡ nhỏ nhất.
     sizes = list(dict.fromkeys(max(1, min(ceiling, guess + d)) for d in (0, 1, -1)))[:runs]
-    offer(_solve_batch(problem, pieces, [(sets, next(seeds)) for sets in sizes], span * 0.4, workers, deadline))
+    # 60% thời gian: ô dày hơn có lợi hơn nén lâu hơn (benchmark_line.py, 32 bộ train: 25 < 40 < 55 < 70 giây).
+    offer(_solve_batch(problem, pieces, [(sets, next(seeds)) for sets in sizes], span * 0.6, workers, deadline))
     tried = set()
     while library and deadline - perf_counter() >= 6:
         if CAN_SQUEEZE and deadline - perf_counter() >= 20:
