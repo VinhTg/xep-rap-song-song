@@ -164,13 +164,18 @@ def main(*, started=None):
     modes.add_argument("--hybrid", action="store_true", help="Kết hợp NFP, MaxRects và lấp nhiều vùng trống")
     modes.add_argument("--advanced", action="store_true", help="Tối ưu bằng quét lưới và Sparrow dưới hạn giờ")
     modes.add_argument("--timed", action="store_true", help="Tìm kiếm mở rộng với ngân sách thi")
+    modes.add_argument("--ladder", action="store_true", help="Bậc thang Sparrow với ngân sách thi")
     args = parser.parse_args()
 
     try:
         if args.input.resolve() == args.output.resolve():
             raise ValueError("Hãy dùng hai đường dẫn khác nhau cho đầu vào và đầu ra.")
         problem = json.loads(args.input.read_text(encoding="utf-8-sig"))
-        if args.timed:
+        if args.ladder:
+            from algorithms.ladder_layout import solve_ladder
+
+            solution, report = solve_ladder(problem, started=started)
+        elif args.timed:
             from algorithms.timed_layout import solve_timed
 
             solution, report = solve_timed(problem, started=started)
