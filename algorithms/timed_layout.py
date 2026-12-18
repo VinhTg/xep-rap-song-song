@@ -15,6 +15,8 @@ from .sparrow_layout import pack_sparrow_fast, repack_tail, search_strip, tile_s
 from .tile_layout import search_tiles
 from validate_layout import read_problem, validate_layout
 
+SIMPLE_SET = 8  # Số mảnh mỗi bộ; bộ train của BTC ít nhất 9 mảnh nên không bị tốn thời gian này.
+
 
 def improve_timed(problem, baseline, deadline, *, on_improvement=None):
     length, width, pieces = read_problem(problem)
@@ -98,6 +100,10 @@ def strip_worker(problem, initial, deadline, output, latest):
     with output:
         keep(solve_with_report(problem))
         if length >= width:
+            if sum(piece.quantity for piece in pieces.values()) <= SIMPLE_SET:
+                # Bộ rất ít mảnh thường xếp tốt nhất theo lưới đều, raster tìm ra trong vài giây còn ô mẫu bỏ lỡ.
+                keep(improve_raster(problem, *best, deadline=perf_counter() + 6, on_improvement=keep))
+                keep(improve_raster(problem, *best, deadline=perf_counter() + 9, on_improvement=keep, multi_order=True))
             # Ô mẫu Sparrow ghép dọc tấm vải dùng gần hết ngân sách; chừa một lõi cho tiến trình chính.
             search_tiles(problem, deadline - 2, keep, known_count=lambda: incumbent()[1]["n"],
                          workers=max(1, (os.cpu_count() or 2) - 1))

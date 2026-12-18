@@ -25,10 +25,10 @@ VARIANTS = {
     "hien_tai": dict(tile=40),
     "o25": dict(tile=25),
     "o55": dict(tile=55),
+    "o70": dict(tile=70),
     "ca_day_cuoi": dict(tile=40, whole={4}),
     "ca_day_xen_ke": dict(tile=40, whole={2, 4}),
     "ca_day_het": dict(tile=40, whole={0, 1, 2, 3, 4}),
-    "it_mau": dict(tile=40, options=dict(n_container_samples=40, n_focussed_samples=20)),
     "hang_so_goc": dict(tile=40, tuning=dict(eps=0.01, snd_t0=0.01)),
     "eps3": dict(tile=40, tuning=dict(eps=0.003, snd_t0=0.005)),
 }
@@ -51,7 +51,7 @@ def squeeze(problem, pieces, tile, variant):
             if len(groups) > 1:
                 line = [t for group in groups for t in group.line()]
                 _, offsets, variants = tl.Chain().build(line)
-                groups = [tl._Group(problem, pieces, line, offsets, variants, rounds=max(g.rounds for g in groups))]
+                groups = [tl._Group(problem, pieces, line, offsets, variants, relief=max(g.relief for g in groups))]
             groups[0].step(seconds, 900 + index, WORKERS)
         else:
             threads = [Thread(target=group.step, args=(seconds, 900 + index + 10 * i, WORKERS // len(groups)))
@@ -66,7 +66,7 @@ def squeeze(problem, pieces, tile, variant):
     area = sum(piece.area * piece.quantity for piece in pieces.values())
     sets = sum(t.sets for t in tiles)
     return dict(sets=sets, start=round(start, 1), end=round(used, 1),
-                density=round(sets * area / (used * problem["W"]), 6), rounds=[g.rounds for g in groups])
+                density=round(sets * area / (used * problem["W"]), 6), relief=[round(g.relief, 3) for g in groups])
 
 
 def main():

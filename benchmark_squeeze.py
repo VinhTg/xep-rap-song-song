@@ -51,12 +51,12 @@ def squeeze(job):
     sets, extent, layout, placed = packed
     tile = tl.Tile(sets, extent, layout, pieces, width)
     tile.placed = [placed, [(pid, a if pieces[pid].radius else (a + 180) % 360, extent - x, max(
-        max(y for p in layout["placements"] for y in tl._ys(p, pieces)), width - 0.01) - y) for pid, a, x, y in placed]]
+        max(y for p in layout["placements"] for y in tl._ys(p, pieces)), width - tl.HEIGHT_TRIM) - y) for pid, a, x, y in placed]]
     tiles = [tile] * max(1, round(length / 2 / extent))  # Nửa tấm vải, như một vùng nén thật.
     offsets, variants = tl.Chain().build(tiles)[1:]
     group = tl._Group(problem, pieces, tiles, offsets, variants)
     margin = tl.SQUEEZE_SEPARATION + 0.003
-    instance = _strip_instance(pieces, group.sets, width - 0.01 + 2 * margin,
+    instance = _strip_instance(pieces, group.sets, width - tl.HEIGHT_TRIM + 2 * margin,
                                {pid: None for pid in pieces} if variant["free"] else aligned_orientations(pieces))
     explore = max(1, int(seconds * variant.get("explore", 0)))
     options = {k: v for k, v in tl.SPARROW_OPTIONS.items() if k != "narrow_concavity_cutoff"}
