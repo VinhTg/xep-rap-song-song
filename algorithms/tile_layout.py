@@ -214,6 +214,7 @@ class _Group:
         self.instance = _strip_instance(pieces, self.sets, problem["W"] - 0.01 + 2 * margin,
                                         {pid: None for pid in pieces})  # Xoay liên tục: lách được vài phần độ.
         self.tile = None
+        self.separation = sep
 
     def line(self):
         return [self.tile] if self.tile else self.tiles
@@ -222,7 +223,7 @@ class _Group:
         options = {k: v for k, v in SPARROW_OPTIONS.items() if k != "narrow_concavity_cutoff"}
         config = spyrrow.StripPackingConfig(total_computation_time=None, exploration_time=1,
                                             compression_time=max(1, seconds - 1),
-                                            min_items_separation=SQUEEZE_SEPARATION, num_workers=1, seed=seed,
+                                            min_items_separation=self.separation, num_workers=1, seed=seed,
                                             early_termination=False, poly_simpl_tolerance=None, **options)
         try:
             result = self.instance.solve(config, initial_solution=self.state, overrides=SQUEEZE_OVERRIDES)
@@ -230,6 +231,8 @@ class _Group:
             _debug(f"nén {self.sets} bộ: lỗi {error}")
             return
         self.state = result
+        # Lời giải xuất ra bị làm tròn; vòng sau giữ khe nhỏ hơn chút để Sparrow không coi nó là chồng mảnh.
+        self.separation = max(1.005, self.separation - 0.001)
         layout = export_sparrow(result.placed_items, self.pieces)
         extent = max(right_edge(placement, self.pieces) for placement in layout["placements"])
         self.tile = Tile(self.sets, extent, layout, self.pieces, self.problem["W"], result.placed_items)
