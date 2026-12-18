@@ -40,12 +40,18 @@ VARIANTS = {
     "pat3": dict(items=56, iter_no_imprv_limit=150, strike_limit=2),
     "samp2": dict(items=56, n_container_samples=120, n_focussed_samples=60),
 }
+# Vòng 3: các hằng số bên trong Sparrow (cần spyrrow vá, scripts/patch_spyrrow.py), trên nền "combo".
+for _name, _tuning in {"eps5": dict(eps=0.005), "eps7": dict(eps=0.007), "snd5": dict(snd_t0=0.005),
+                       "eps5snd5": dict(eps=0.005, snd_t0=0.005), "eps3": dict(eps=0.003)}.items():
+    VARIANTS[_name] = dict(VARIANTS["combo"], tuning=_tuning)
 
 
 def density(problem, variant, seconds, seed, workers):
     length, width, pieces = read_problem(problem)
     options = dict(VARIANTS[variant])
     items, free = options.pop("items"), options.pop("free", False)
+    for name, value in options.pop("tuning", {}).items():
+        spyrrow.set_tuning(name, value)  # Cho cả tiến trình; mỗi biến thể chạy trong tiến trình riêng.
     per_set = sum(piece.quantity for piece in pieces.values())
     sets = max(1, round(items / per_set))
     orientations = {pid: None for pid in pieces} if free else aligned_orientations(pieces)

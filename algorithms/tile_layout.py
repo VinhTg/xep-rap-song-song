@@ -36,6 +36,13 @@ except TypeError:
 SPARROW_OPTIONS = dict(iter_no_imprv_limit=100, strike_limit=2, n_container_samples=80, n_focussed_samples=40,
                        narrow_concavity_cutoff=(0.01, 0.01))
 ITEMS_PER_TILE = 56  # Sparrow hội tụ tốt trong vài chục giây với khoảng 40–80 mảnh.
+# Hằng số bên trong Sparrow (spyrrow vá mới đặt được): ước lượng chồng lấn "cứng" hơn và bước tinh chỉnh cuối
+# nhỏ hơn giúp gỡ các chỗ chạm nhau sát khe 1 mm. Chỉ chọn trên bộ train ngoài 40 bộ báo cáo.
+SPARROW_TUNING = dict(eps=0.005, snd_t0=0.005)
+CAN_TUNE = hasattr(spyrrow, "set_tuning")
+if CAN_TUNE:
+    for _name, _value in SPARROW_TUNING.items():
+        spyrrow.set_tuning(_name, _value)
 
 
 class Tile:
@@ -192,7 +199,7 @@ class _Group:
     Lời giải của vòng trước làm điểm khởi đầu cho vòng sau, nên nén cộng dồn mà không phải dựng lại.
     """
 
-    def __init__(self, problem, pieces, tiles, offsets, variants):
+    def __init__(self, problem, pieces, tiles, offsets, variants, goal):
         sep = SQUEEZE_SEPARATION
         margin = sep + 0.003
         slack = SQUEEZE_SLACK if any(piece.radius for piece in pieces.values()) else 0.0
@@ -208,6 +215,8 @@ class _Group:
         self.instance = _strip_instance(pieces, self.sets, problem["W"] - 0.01 + 2 * margin,
                                         aligned_orientations(pieces))
         self.tile = None
+        self.goal = goal  # Độ dài nhóm cần đạt để cả dãy vừa tấm vải.
+        self.failures = 0
 
     def line(self):
         return [self.tile] if self.tile else self.tiles
@@ -217,8 +226,15 @@ class _Group:
         config = spyrrow.StripPackingConfig(total_computation_time=seconds, min_items_separation=SQUEEZE_SEPARATION,
                                             num_workers=1, seed=seed, early_termination=False,
                                             poly_simpl_tolerance=None, **options)
+        before = self.tile.extent if self.tile else self.state.width
+        overrides = None
+        if CAN_TUNE:
+            # Nhảy thẳng tới độ dài đích thay vì co 0,1% mỗi lần; mỗi vòng hụt thì nhảy ngắn lại một nửa.
+            need = max(0.0, 1 - self.goal / before) / 2 ** self.failures
+            step = min(0.05, max(0.001, need))
+            overrides = dict(expl_step=step, cmpr_step0=max(0.0005, step / 4), cmpr_decay=0.8)
         try:
-            result = self.instance.solve(config, initial_solution=self.state)
+            result = self.instance.solve(config, initial_solution=self.state, overrides=overrides)
         except (ValueError, RuntimeError) as error:
             _debug(f"nén {self.sets} bộ: lỗi {error}")
             return
@@ -226,6 +242,10 @@ class _Group:
         layout = export_sparrow(result.placed_items, self.pieces)
         extent = max(right_edge(placement, self.pieces) for placement in layout["placements"])
         self.tile = Tile(self.sets, extent, layout, self.pieces, self.problem["W"], result.placed_items)
+        if extent > self.goal and extent > before - 1:
+            self.failures += 1
+        _debug(f"  nén nhóm {self.sets} bộ: {before:.1f} -> {extent:.1f} mm (đích {self.goal:.1f}, "
+               f"bước {overrides['expl_step'] if overrides else 0.001:.4f})")
 
 
 def _split(tiles, offsets, variants, parts):
@@ -336,7 +356,11 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
                     return
                 used, tiles, offsets, variants = target
                 goal = max(found, known_count()) + 1
-                groups = [_Group(problem, pieces, *part) for part in _split(tiles, offsets, variants, parts)]
+                parts_of_line = _split(tiles, offsets, variants, parts)
+                # Mỗi nhóm phải bớt phần dư của cả dãy theo tỉ lệ độ dài của nó, thêm 1 mm dự phòng cho khe nối.
+                ratio = (length - 1) / used
+                groups = [_Group(problem, pieces, *part, goal=(part[1][-1] - part[1][0] + part[0][-1].extent) * ratio)
+                          for part in parts_of_line]
                 _debug(f"nén {goal} bộ: dãy {used:.1f}/{length} mm, {len(groups)} vùng")
             seconds = int(min(SQUEEZE_ROUND, deadline - perf_counter() - 5))
             threads = [Thread(target=group.step, args=(seconds, next(seeds))) for group in groups]
