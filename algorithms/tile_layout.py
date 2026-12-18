@@ -322,6 +322,7 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
         if not library:
             return
         main = max(library, key=density)
+        _debug("ô: " + ", ".join(f"{k}b {library[k].extent:.0f}mm {density(k):.3f}" for k in sorted(library)))
         for total, order in _plans(library, main, length):
             if total <= max(found, known_count()):
                 return
@@ -386,7 +387,8 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
     if span < 8:
         return
     # Ô chính: thử cùng lúc vài cỡ quanh mức dự đoán, giữ cỡ có mật độ cao nhất làm ô lặp.
-    sizes = sorted({max(1, min(ceiling, guess + d)) for d in (0, 1, -1)})[:runs] or [guess]
+    # Ưu tiên cỡ dự đoán, rồi lớn hơn một bộ: khi ít luồng chỉ thử được một cỡ, đừng lấy cỡ nhỏ nhất.
+    sizes = list(dict.fromkeys(max(1, min(ceiling, guess + d)) for d in (0, 1, -1)))[:runs]
     offer(_solve_batch(problem, pieces, [(sets, next(seeds)) for sets in sizes], span * 0.5, workers, deadline))
     tried = set()
     while library and deadline - perf_counter() >= 6:
