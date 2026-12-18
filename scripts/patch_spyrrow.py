@@ -5,10 +5,9 @@
 2. Thêm feature `simd` chuyển tiếp sang sparrow (cần RUSTC_BOOTSTRAP=1 và CPU có AVX2).
 3. Mở các tham số Sparrow mà spyrrow giấu:
    - `solve(..., overrides={...})` theo từng lần giải: `expl_step`, `expl_strikes`, `expl_iters`, `cmpr_step0`,
-     `cmpr_step1`, `cmpr_decay`, `cmpr_strikes`, `cmpr_iters`, `coord_descents`, `pool_std`;
+     `cmpr_step1`, `cmpr_decay`, `cmpr_recover`, `cmpr_strikes`, `cmpr_iters`, `coord_descents`, `pool_std`;
    - `spyrrow.set_tuning(name, value)` cho cả tiến trình: `eps` (độ mềm của ước lượng chồng lấn),
-     `snd_t0` và `snd_t1` (bước dời đầu và cuối của lượt tinh chỉnh cuối), `cmpr_recover` (bước nén
-     thích nghi). Các hằng số này nằm trong sparrow,
+     `snd_t0` và `snd_t1` (bước dời đầu và cuối của lượt tinh chỉnh cuối). Các hằng số này nằm trong sparrow,
      nên sparrow (MIT, https://github.com/JeroenGar/sparrow) được vá theo và spyrrow dùng bản vá qua `[patch]`.
 
     python scripts/patch_spyrrow.py <thư mục spyrrow> <thư mục sparrow>
@@ -38,6 +37,7 @@ OVERRIDES = """
                     "cmpr_step0" => rs_config.cmpr_cfg.shrink_range.0 = v,
                     "cmpr_step1" => rs_config.cmpr_cfg.shrink_range.1 = v,
                     "cmpr_decay" => rs_config.cmpr_cfg.shrink_decay = ShrinkDecayStrategy::FailureBased(v),
+                    "cmpr_recover" => rs_config.cmpr_cfg.recover = n as i32,
                     "cmpr_strikes" => rs_config.cmpr_cfg.separator_config.strike_limit = n,
                     "cmpr_iters" => rs_config.cmpr_cfg.separator_config.iter_no_imprv_limit = n,
                     "coord_descents" => {
@@ -55,7 +55,6 @@ TUNING_RS = """
 static EPS_BITS: AtomicU32 = AtomicU32::new(0);
 static SND_T0_BITS: AtomicU32 = AtomicU32::new(0);
 static SND_T1_BITS: AtomicU32 = AtomicU32::new(0);
-static CMPR_RECOVER_BITS: AtomicU32 = AtomicU32::new(0);
 
 #[inline(always)]
 fn tuned(bits: &AtomicU32, default: f32) -> f32 {
@@ -75,17 +74,11 @@ pub fn snd_refine_tl() -> (f32, f32) {
     (tuned(&SND_T0_BITS, SND_REFINE_CD_TL_RATIOS.0), tuned(&SND_T1_BITS, SND_REFINE_CD_TL_RATIOS.1))
 }
 
-/// Số lần thất bại được xóa sau mỗi lần nén thành công; 0 là cách gốc (bước chỉ nhỏ dần rồi dừng).
-pub fn cmpr_recover() -> i32 {
-    tuned(&CMPR_RECOVER_BITS, 0.0) as i32
-}
-
 pub fn set_tuning(name: &str, value: f32) -> bool {
     let bits = match name {
         "eps" => &EPS_BITS,
         "snd_t0" => &SND_T0_BITS,
         "snd_t1" => &SND_T1_BITS,
-        "cmpr_recover" => &CMPR_RECOVER_BITS,
         _ => return false,
     };
     bits.store(value.to_bits(), Ordering::Relaxed);
@@ -107,17 +100,26 @@ def patch_sparrow(root):
     text = compress.read_text(encoding="utf-8")
     text = replace_once(text, "config.shrink_range.0 * r.powi(n_failed_attempts)", """{
                     let step = config.shrink_range.0 * r.powi(n_failed_attempts);
-                    if crate::consts::cmpr_recover() > 0 { step.clamp(config.shrink_range.1, 0.02) } else { step }
+                    if config.recover > 0 { step.clamp(config.shrink_range.1, 0.02) } else { step }
                 }""")
     text = replace_once(text, "                best_sol = compacted_sol;\n",
                         "                best_sol = compacted_sol;\n"
-                        "                if step < 0.02 { n_failed_attempts -= crate::consts::cmpr_recover(); }\n")
+                        "                if step < 0.02 { n_failed_attempts -= config.recover; }\n")
     text = replace_once(text, "                n_failed_attempts += 1;\n", """                // Không đếm quá mức bước nhỏ nhất, để một lần thành công làm bước lớn lại ngay.
-                if crate::consts::cmpr_recover() == 0 || step > config.shrink_range.1 {
+                if config.recover == 0 || step > config.shrink_range.1 {
                     n_failed_attempts += 1;
                 }
 """)
     compress.write_text(text, encoding="utf-8")
+    config = root / "src" / "config.rs"
+    text = config.read_text(encoding="utf-8")
+    text = replace_once(text, "    pub shrink_decay: ShrinkDecayStrategy,\n", """    pub shrink_decay: ShrinkDecayStrategy,
+    /// Số lần thất bại được xóa sau mỗi lần nén thành công; 0 là cách gốc (bước chỉ nhỏ dần rồi dừng).
+    pub recover: i32,
+""")
+    text = replace_once(text, "        shrink_decay: ShrinkDecayStrategy::TimeBased,\n",
+                        "        shrink_decay: ShrinkDecayStrategy::TimeBased,\n        recover: 0,\n")
+    config.write_text(text, encoding="utf-8")
     search = root / "src" / "sample" / "search.rs"
     text = search.read_text(encoding="utf-8")
     text = replace_once(text, "item_min_dim * SND_REFINE_CD_TL_RATIOS.0,", "item_min_dim * crate::consts::snd_refine_tl().0,")

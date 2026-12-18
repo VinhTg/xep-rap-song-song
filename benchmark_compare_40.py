@@ -12,6 +12,7 @@ Solver `old` là `--timed` của bản trước solver ô mẫu, lấy từ thư
 
 import argparse
 import json
+import random
 import subprocess
 import sys
 from pathlib import Path
@@ -23,6 +24,8 @@ from validate_layout import validate_layout
 
 ZIP = Path(__file__).with_name("Demo_Hackathon") / "ITHackathon-train-74dc598.zip"
 TESTS = [f"set_{i:06d}" for i in range(0, 1000, 25)]
+# 40 bộ kiểm chứng: nằm sau mọi bộ mà benchmark_tile_density.py và benchmark_squeeze.py đã dùng để chọn cấu hình.
+HOLDOUT = slice(100, 140)
 
 
 def command(solver, source, output, minhkoy_dir, old_dir):
@@ -62,7 +65,7 @@ def main():
     parser.add_argument("--shard", type=int, nargs=2, metavar=("INDEX", "COUNT"), default=(1, 1))
     parser.add_argument("--minhkoy-dir", type=Path, default=Path("_mk"))
     parser.add_argument("--old-dir", type=Path, default=Path("_old"))
-    parser.add_argument("--suite", choices=["train40", "practice"], default="train40")
+    parser.add_argument("--suite", choices=["train40", "holdout", "practice"], default="train40")
     args = parser.parse_args()
     index, count = args.shard
     if args.suite == "practice":
@@ -73,6 +76,10 @@ def main():
     names = tests[index - 1::count]
     with ZipFile(archive_path) as archive, TemporaryDirectory() as tmp, args.output.open("w", encoding="utf-8") as out:
         paths = {Path(p).stem: p for p in archive.namelist() if "/train/" in p and p.endswith(".json")}
+        if args.suite == "holdout":
+            pool = sorted(set(paths) - set(TESTS))
+            random.Random(777).shuffle(pool)
+            names = pool[HOLDOUT][index - 1::count]
         for name in names:
             row = measure(args.solver, name, archive.read(paths[name]), Path(tmp),
                           args.minhkoy_dir.resolve(), args.old_dir.resolve())

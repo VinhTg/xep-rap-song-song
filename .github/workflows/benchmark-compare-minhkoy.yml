@@ -3,7 +3,7 @@ name: So với minhkoytech trên 40 bộ train
 on:
   push:
     branches: ['bench/tile-*']
-    paths: ['algorithms/**', 'solve_layout.py', 'benchmark_compare_40.py']
+    paths: ['algorithms/**', 'solve_layout.py', 'benchmark_compare_40.py', 'scripts/*spyrrow*']
   workflow_dispatch:
     inputs:
       solvers:
@@ -20,7 +20,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        solver: ${{ fromJSON(inputs.solvers || '["ours"]') }}
+        solver: ${{ fromJSON(inputs.solvers || '["ours","minhkoy"]') }}
+        suite: [train40, holdout]
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@v6
@@ -70,11 +71,11 @@ jobs:
           TILE_DEBUG: '1'
         run: |
           nproc
-          python benchmark_compare_40.py "${{ matrix.solver }}" "ket_qua_${{ matrix.solver }}_${{ matrix.shard }}.jsonl" --shard ${{ matrix.shard }} 10
+          python benchmark_compare_40.py "${{ matrix.solver }}" "ket_qua_${{ matrix.solver }}_${{ matrix.shard }}.jsonl" --shard ${{ matrix.shard }} 10 --suite ${{ matrix.suite }}
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: so-sanh-${{ matrix.solver }}-${{ matrix.shard }}
+          name: so-sanh-${{ matrix.suite }}-${{ matrix.solver }}-${{ matrix.shard }}
           path: ket_qua_${{ matrix.solver }}_${{ matrix.shard }}.jsonl
           if-no-files-found: error
           retention-days: 30

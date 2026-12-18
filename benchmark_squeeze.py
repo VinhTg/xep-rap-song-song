@@ -54,12 +54,10 @@ def squeeze(job):
         max(y for p in layout["placements"] for y in tl._ys(p, pieces)), width - 0.01) - y) for pid, a, x, y in placed]]
     tiles = [tile] * max(1, round(length / 2 / extent))  # Nửa tấm vải, như một vùng nén thật.
     offsets, variants = tl.Chain().build(tiles)[1:]
-    group = tl._Group(problem, pieces, tiles, offsets, variants, goal=0.0)
+    group = tl._Group(problem, pieces, tiles, offsets, variants)
     margin = tl.SQUEEZE_SEPARATION + 0.003
     instance = _strip_instance(pieces, group.sets, width - 0.01 + 2 * margin,
                                {pid: None for pid in pieces} if variant["free"] else aligned_orientations(pieces))
-    if variant.get("recover"):
-        spyrrow.set_tuning("cmpr_recover", variant["recover"])
     explore = max(1, int(seconds * variant.get("explore", 0)))
     options = {k: v for k, v in tl.SPARROW_OPTIONS.items() if k != "narrow_concavity_cutoff"}
     config = spyrrow.StripPackingConfig(total_computation_time=None, exploration_time=explore, compression_time=seconds - explore,
@@ -67,7 +65,8 @@ def squeeze(job):
                                         early_termination=False, poly_simpl_tolerance=None, **options)
     start = group.state.width
     try:
-        result = instance.solve(config, initial_solution=group.state, overrides=variant["overrides"])
+        result = instance.solve(config, initial_solution=group.state, 
+                                overrides=dict(variant["overrides"], cmpr_recover=variant.get("recover", 0)))
     except (ValueError, RuntimeError) as error:
         return dict(variant=name, error=str(error)[:200])
     return dict(variant=name, start=round(start, 2), shrink=round(start - result.width, 2))
@@ -94,7 +93,6 @@ def main():
             packed = make_tile(problem, max(1, round(tl.ITEMS_PER_TILE / per_set)), 40)
             if packed is None:
                 continue
-            # Mỗi kiểu một tiến trình mới vì set_tuning áp dụng cho cả tiến trình.
             with ProcessPoolExecutor(os.cpu_count(), max_tasks_per_child=1) as executor:
                 for row in executor.map(squeeze, [(problem, packed, v, args.seconds) for v in VARIANTS]):
                     out.write(json.dumps(dict(test=name, **row), ensure_ascii=False) + "\n")

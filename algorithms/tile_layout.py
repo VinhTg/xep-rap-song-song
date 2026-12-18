@@ -22,25 +22,24 @@ SEPARATION = 1.022  # Khe Sparrow giữ giữa hai mảnh và giữa mảnh vớ
 # Pha nén: Sparrow nén tiếp cả dải n+1 bộ, khởi đầu từ các ô đã ghép (cần spyrrow vá, scripts/patch_spyrrow.py).
 SQUEEZE_SEPARATION = 1.015  # Nhỏ hơn SEAM và SEPARATION để lời giải khởi đầu chắc chắn hợp lệ với Sparrow.
 SQUEEZE_SLACK = 1.0  # Khe thêm giữa hai ô khi có hình tròn: Sparrow dùng đa giác 32 cạnh to hơn hình tròn thật.
-# Chỉ nén khi dãy ô n+1 bộ dài hơn tấm vải không quá 1,5%: nén nhảy thẳng tới đích bớt được tới ~65 mm
-# trên 40 bộ đo; dãy dư nhiều hơn thì để luồng cho việc tìm ô phụ.
-SQUEEZE_REACH = 1.015
+# Chỉ nén khi dãy ô n+1 bộ dài hơn tấm vải không quá 2%.
+SQUEEZE_REACH = 1.02
 SQUEEZE_ROUND = 12  # Giây mỗi vòng nén; sau mỗi vòng ghép lại các nhóm để xem đã vừa tấm vải chưa.
-try:
-    spyrrow.StripPackingSolution(1.0, [])
-    CAN_SQUEEZE = True
-except TypeError:
-    CAN_SQUEEZE = False
+# So 8 kiểu nén từ cùng dãy khởi đầu trên 24 bộ train ngoài 40 bộ báo cáo (benchmark_squeeze.py, 36 giây, 1 luồng):
+# xoay liên tục, thử nhanh rồi bỏ, bước lớn lên khi thành công bớt 28,5 mm; kiểu cũ (góc rời rạc) bớt 1,9 mm.
+SQUEEZE_OVERRIDES = dict(cmpr_strikes=1, cmpr_iters=10, cmpr_step0=0.001, cmpr_step1=0.00003, cmpr_decay=0.8,
+                         cmpr_recover=2)
 # Chọn trên bộ train ngoài 40 bộ báo cáo (benchmark_tile_density.py): Sparrow kiên nhẫn hơn với một độ dài,
 # lấy nhiều mẫu vị trí hơn và lấp các rãnh lõm hẹp, ô mẫu dày hơn ~0,2% mỗi thay đổi.
 SPARROW_OPTIONS = dict(iter_no_imprv_limit=100, strike_limit=2, n_container_samples=80, n_focussed_samples=40,
                        narrow_concavity_cutoff=(0.01, 0.01))
 ITEMS_PER_TILE = 56  # Sparrow hội tụ tốt trong vài chục giây với khoảng 40–80 mảnh.
 # Hằng số bên trong Sparrow (spyrrow vá mới đặt được): ước lượng chồng lấn "cứng" hơn và bước tinh chỉnh cuối
-# nhỏ hơn giúp gỡ các chỗ chạm nhau sát khe 1 mm. Chỉ chọn trên bộ train ngoài 40 bộ báo cáo.
+# nhỏ hơn giúp gỡ các chỗ chạm nhau sát khe 1 mm. Hai giá trị lấy từ repo minhkoytech (WHOLE_OPTIONS, v16) và được
+# kiểm lại bằng benchmark_tile_density.py trên bộ train ngoài 40 bộ báo cáo: ô dày thêm 0,41% ± 0,09%.
 SPARROW_TUNING = dict(eps=0.005, snd_t0=0.005)
-CAN_TUNE = hasattr(spyrrow, "set_tuning")
-if CAN_TUNE:
+CAN_SQUEEZE = hasattr(spyrrow, "set_tuning")  # Chỉ bản vá mới có; bản pip bỏ qua pha nén.
+if CAN_SQUEEZE:
     for _name, _value in SPARROW_TUNING.items():
         spyrrow.set_tuning(_name, _value)
 
@@ -199,7 +198,7 @@ class _Group:
     Lời giải của vòng trước làm điểm khởi đầu cho vòng sau, nên nén cộng dồn mà không phải dựng lại.
     """
 
-    def __init__(self, problem, pieces, tiles, offsets, variants, goal):
+    def __init__(self, problem, pieces, tiles, offsets, variants):
         sep = SQUEEZE_SEPARATION
         margin = sep + 0.003
         slack = SQUEEZE_SLACK if any(piece.radius for piece in pieces.values()) else 0.0
@@ -210,35 +209,23 @@ class _Group:
                        for pid, angle, x, y in tile.placed[variant]]
             right = shift + tile.extent
         self.problem, self.pieces, self.tiles = problem, pieces, list(tiles)
-        self.span = right - margin
         self.sets = sum(tile.sets for tile in tiles)
         self.state = spyrrow.StripPackingSolution(right + margin + 0.01, placed)
         self.instance = _strip_instance(pieces, self.sets, problem["W"] - 0.01 + 2 * margin,
-                                        aligned_orientations(pieces))
+                                        {pid: None for pid in pieces})  # Xoay liên tục: lách được vài phần độ.
         self.tile = None
-        self.goal = goal  # Độ dài nhóm cần đạt để cả dãy vừa tấm vải; đặt lại trước mỗi vòng.
-        self.failures = 0
 
     def line(self):
         return [self.tile] if self.tile else self.tiles
 
-    def extent(self):
-        return self.tile.extent if self.tile else self.span
-
     def step(self, seconds, seed):
         options = {k: v for k, v in SPARROW_OPTIONS.items() if k != "narrow_concavity_cutoff"}
-        config = spyrrow.StripPackingConfig(total_computation_time=seconds, min_items_separation=SQUEEZE_SEPARATION,
-                                            num_workers=1, seed=seed, early_termination=False,
-                                            poly_simpl_tolerance=None, **options)
-        before = self.extent()
-        overrides = None
-        if CAN_TUNE:
-            # Nhảy thẳng tới độ dài đích thay vì co 0,1% mỗi lần; mỗi vòng hụt thì nhảy ngắn lại một nửa.
-            need = max(0.0, 1 - self.goal / before) / 2 ** self.failures
-            step = min(0.05, max(0.001, need))
-            overrides = dict(expl_step=step, cmpr_step0=max(0.0005, step / 4), cmpr_decay=0.8)
+        config = spyrrow.StripPackingConfig(total_computation_time=None, exploration_time=1,
+                                            compression_time=max(1, seconds - 1),
+                                            min_items_separation=SQUEEZE_SEPARATION, num_workers=1, seed=seed,
+                                            early_termination=False, poly_simpl_tolerance=None, **options)
         try:
-            result = self.instance.solve(config, initial_solution=self.state, overrides=overrides)
+            result = self.instance.solve(config, initial_solution=self.state, overrides=SQUEEZE_OVERRIDES)
         except (ValueError, RuntimeError) as error:
             _debug(f"nén {self.sets} bộ: lỗi {error}")
             return
@@ -246,10 +233,6 @@ class _Group:
         layout = export_sparrow(result.placed_items, self.pieces)
         extent = max(right_edge(placement, self.pieces) for placement in layout["placements"])
         self.tile = Tile(self.sets, extent, layout, self.pieces, self.problem["W"], result.placed_items)
-        if extent > self.goal and extent > before - 1:
-            self.failures += 1
-        _debug(f"  nén nhóm {self.sets} bộ: {before:.1f} -> {extent:.1f} mm (đích {self.goal:.1f}, "
-               f"bước {overrides['expl_step'] if overrides else 0.001:.4f})")
 
 
 def _split(tiles, offsets, variants, parts):
@@ -301,7 +284,7 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
     found = 0
     seeds = iter(range(501, 10**6))
     lock = Lock()
-    squeezer = None
+    squeezed = {}  # Số bộ đã thử nén -> độ dài dãy lúc bắt đầu.
 
     def accept(solution, report):
         nonlocal found
@@ -362,12 +345,9 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
                 used, tiles, offsets, variants = target
                 goal = max(found, known_count()) + 1
                 parts_of_line = _split(tiles, offsets, variants, parts)
-                groups = [_Group(problem, pieces, *part, goal=0.0) for part in parts_of_line]
+                groups = [_Group(problem, pieces, *part) for part in parts_of_line]
                 _debug(f"nén {goal} bộ: dãy {used:.1f}/{length} mm, {len(groups)} vùng")
-            # Chia lại phần còn thiếu theo độ dài hiện tại của từng nhóm: nhóm đã nén dư bù cho nhóm đang kẹt.
-            ratio = (length - 1) / used
-            for group in groups:
-                group.goal = group.extent() * ratio
+            before = used
             seconds = int(min(SQUEEZE_ROUND, deadline - perf_counter() - 5))
             threads = [Thread(target=group.step, args=(seconds, next(seeds))) for group in groups]
             for thread in threads:
@@ -382,6 +362,8 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
                 report = validate_layout(problem, layout)
                 _debug(f"  vừa tấm vải: hợp lệ={report['valid']} n={report['n']} {report.get('error', '')}")
                 accept(layout, report)
+            elif used - length > (before - used) * (deadline - perf_counter()) / SQUEEZE_ROUND:
+                return  # Vòng sau bớt ít hơn vòng trước, nên chắc chắn không kịp: trả luồng cho việc tìm ô.
 
     span = deadline - perf_counter()
     if span < 8:
@@ -389,18 +371,17 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
     # Ô chính: thử cùng lúc vài cỡ quanh mức dự đoán, giữ cỡ có mật độ cao nhất làm ô lặp.
     # Ưu tiên cỡ dự đoán, rồi lớn hơn một bộ: khi ít luồng chỉ thử được một cỡ, đừng lấy cỡ nhỏ nhất.
     sizes = list(dict.fromkeys(max(1, min(ceiling, guess + d)) for d in (0, 1, -1)))[:runs]
-    offer(_solve_batch(problem, pieces, [(sets, next(seeds)) for sets in sizes], span * 0.5, workers, deadline))
+    offer(_solve_batch(problem, pieces, [(sets, next(seeds)) for sets in sizes], span * 0.4, workers, deadline))
     tried = set()
     while library and deadline - perf_counter() >= 6:
-        if CAN_SQUEEZE and squeezer is None and workers >= 2 and deadline - perf_counter() >= 20:
-            target = squeeze_target()
-            if target is not None:
-                # Phần lớn số luồng nén dãy n+1 bộ theo vùng đến hết giờ; một luồng tiếp tục tìm ô phụ.
-                share = workers - 1
-                squeezer = Thread(target=run_squeeze, args=(share,), daemon=True)
-                squeezer.start()
-                workers -= share
-                runs = max(1, min(3, workers // 2))
+        if CAN_SQUEEZE and deadline - perf_counter() >= 20:
+            target = max(found, known_count()) + 1
+            line = squeeze_target()
+            if line is not None and line[0] < squeezed.get(target, math.inf) - 5:  # Chưa thử, hoặc đã có ô ngắn hơn.
+                # Mọi luồng nén dãy n+1 bộ, mỗi luồng một vùng; xong hoặc bỏ cuộc thì quay lại tìm ô phụ.
+                squeezed[target] = line[0]
+                run_squeeze(workers)
+                continue
         main = max(library, key=density)
         tile = library[main]
         pitch = chain.build([tile, tile])[0] - tile.extent
@@ -426,5 +407,3 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
         tried.update(goals)
         seconds = max(6, 3 + 0.25 * max(sets for sets, _ in goals) * per_set)
         offer(_solve_batch(problem, pieces, [(sets, next(seeds)) for sets, _ in goals], seconds, workers, deadline))
-    if squeezer is not None:
-        squeezer.join(max(0.0, deadline - perf_counter()))
