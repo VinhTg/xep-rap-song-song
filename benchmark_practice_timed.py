@@ -77,10 +77,18 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--all", action="store_true", help="Chạy đủ 1.000 đề luyện tập")
+    parser.add_argument("--shard", type=int, nargs=2, metavar=("INDEX", "COUNT"),
+                        help="Chỉ chạy phần INDEX trong COUNT phần, đánh số từ 1")
     args = parser.parse_args()
+    if args.shard:
+        index, count = args.shard
+        if not args.all or not 1 <= index <= count <= 1000:
+            parser.error("--shard cần --all và 1 <= INDEX <= COUNT <= 1000")
     solver = Path(__file__).with_name("solve_layout.py")
     with ZipFile(ARCHIVE) as archive, TemporaryDirectory() as directory:
         cases = choose_cases(archive, all_cases=args.all)
+        if args.shard:
+            cases = cases[index - 1::count]
         plan = args.output.with_suffix(".selection.json")
         if plan.exists():
             if cases != json.loads(plan.read_text(encoding="utf-8")):

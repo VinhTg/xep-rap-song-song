@@ -1,7 +1,13 @@
-name: Benchmark 1.000 test ban tổ chức
+name: Benchmark 1.000 test
 
 on:
   workflow_dispatch:
+    inputs:
+      suite:
+        description: 'Bộ test: btc (ban tổ chức) hoặc luyen-tap (nhóm tự sinh)'
+        type: choice
+        options: [btc, luyen-tap]
+        default: btc
 
 permissions:
   contents: read
@@ -31,6 +37,7 @@ jobs:
       - name: Build spyrrow đã vá (cần cho pha nén)
         run: bash scripts/build_spyrrow.sh
       - name: Tải bộ huấn luyện của ban tổ chức
+        if: inputs.suite == 'btc'
         run: >-
           curl --fail --location --retry 3 --max-time 90
           --output Demo_Hackathon/ITHackathon-train-74dc598.zip
@@ -39,14 +46,15 @@ jobs:
         timeout-minutes: 130
         env:
           SHARD: ${{ matrix.shard }}
+          SCRIPT: ${{ inputs.suite == 'btc' && 'benchmark_random_timed.py' || 'benchmark_practice_timed.py' }}
         run: |
-          python benchmark_random_timed.py "ket_qua_${SHARD}.jsonl" --all --shard "$SHARD" 20 --workers 1
+          python "$SCRIPT" "ket_qua_${SHARD}.jsonl" --all --shard "$SHARD" 20 --workers 1
           test "$(wc -l < "ket_qua_${SHARD}.jsonl")" -eq 50
       - name: Lưu kết quả benchmark
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: btc-phan-${{ matrix.shard }}
+          name: ${{ inputs.suite }}-phan-${{ matrix.shard }}
           path: ket_qua_${{ matrix.shard }}.jsonl
           if-no-files-found: error
           retention-days: 30
@@ -58,6 +66,6 @@ jobs:
       - name: Gộp 20 phần thành một gói tải về
         uses: actions/upload-artifact/merge@v7
         with:
-          name: benchmark-btc-1000
-          pattern: btc-phan-*
+          name: benchmark-${{ inputs.suite }}-1000
+          pattern: ${{ inputs.suite }}-phan-*
           retention-days: 30
