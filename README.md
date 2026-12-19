@@ -47,7 +47,27 @@ python web/server.py
 
 Mở <http://127.0.0.1:8130> để xem trang giới thiệu, hoặc <http://127.0.0.1:8130/demo> để vào bàn cắt. Ở bàn cắt, bạn có thể mở JSON của mình, xem bố trí được cải thiện dần, tua lại, đo khe giữa hai mảnh và chấm một đáp án có sẵn.
 
-Muốn đưa trang lên mạng, xem [docs/cloud-run.md](docs/cloud-run.md).
+Muốn đưa trang lên mạng, xem [docs/cloud-run.md](docs/cloud-run.md). Bản đưa lên mạng dùng thuật toán ghép ô cũ.
+
+#### Chạy web bằng BOLT
+
+Nút "Xếp vải, 2 phút" mặc định gọi BOLT HYBRID V1 trong repo riêng tư ITHackPackingSolver của nhóm. BOLT cần Linux x86-64 có AVX2 và ít nhất ba nhân CPU; trên Windows nó chạy trong WSL. Clone repo đó cạnh repo này rồi cài một lần:
+
+```powershell
+wsl --install -d Ubuntu-24.04 --no-launch
+```
+
+```powershell
+wsl -d Ubuntu-24.04 -u root -- bash scripts/setup_bolt.sh ../ITHackPackingSolver
+```
+
+Muốn quay lại thuật toán ghép ô cũ:
+
+```sh
+python web/server.py --solver cu
+```
+
+Tag `web-thuat-toan-cu` giữ nguyên trang web trước khi đổi sang BOLT.
 
 ## Cách hoạt động
 

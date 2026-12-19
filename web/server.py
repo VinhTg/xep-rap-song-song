@@ -1,6 +1,7 @@
 """Trang giới thiệu và demo xếp rập, chạy ngoại tuyến trên máy này.
 
     python web/server.py [--port 8130]      rồi mở http://127.0.0.1:8130
+    python web/server.py --solver cu        dùng thuật toán ghép ô cũ thay cho BOLT
     python web/server.py --public           cho người ngoài vào, xem docs/cloud-run.md
 """
 
@@ -25,6 +26,7 @@ WEB = Path(__file__).resolve().parent
 ROOT = WEB.parent
 sys.path.insert(0, str(ROOT))
 
+import bolt  # noqa: E402
 from validate_layout import read_problem, validate_layout  # noqa: E402
 
 STATIC = WEB / "static"
@@ -95,7 +97,7 @@ def summarize(problem):
 class Job:
     """Một lượt xếp: tiến trình worker và các sự kiện nó đã gửi, giữ lại để trang tải lại vẫn xem tiếp được."""
 
-    def __init__(self, name, problem, mode, on_finish=lambda seconds: None):
+    def __init__(self, name, problem, mode, solver, on_finish=lambda seconds: None):
         self.id, self.name, self.problem, self.mode = uuid.uuid4().hex, name, problem, mode
         self.started = self.seen = time.monotonic()
         self.events = []
@@ -104,7 +106,7 @@ class Job:
         self.stop_message = None
         self.changed = threading.Condition()
         group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
-        self.process = subprocess.Popen([sys.executable, str(WEB / "worker.py"), mode], cwd=ROOT,
+        self.process = subprocess.Popen([sys.executable, str(WEB / "worker.py"), "bolt" if mode == "timed" and solver == "bolt" else mode], cwd=ROOT,
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, **group)
         threading.Thread(target=self.read, daemon=True).start()
 
@@ -161,7 +163,8 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = os.name != "nt"
 
-    def __init__(self, port, public=False, daily_seconds=0):
+    def __init__(self, port, public=False, daily_seconds=0, solver="bolt"):
+        self.solver = solver
         self.public, self.daily_seconds = public, daily_seconds
         self.day, self.spent = None, 0
         self.members = train_members()
@@ -230,7 +233,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_static(STATIC / url.path.removeprefix("/static/"))
         elif url.path == "/api/samples":
             job = self.server.job
-            self.send_json({"public": self.server.public, "train": sorted(self.server.members or self.server.featured), "example": EXAMPLE_INPUT,
+            self.send_json({"public": self.server.public, "solver": self.server.solver, "train": sorted(self.server.members or self.server.featured), "example": EXAMPLE_INPUT,
                             "practice": [[test["id"], test["group"]] for test in self.server.practice.values()],
                             "running": job.describe() if job and not job.finished and not self.server.public else None})
         elif url.path == "/api/sample":
@@ -307,13 +310,15 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError("Chế độ xếp phải là `timed` hoặc `fast`.")
         summarize(problem)
         server = self.server
+        if mode == "timed" and server.solver == "bolt" and not bolt.ready():
+            raise ApiError(bolt.MISSING, 503)
         with server.job_lock:
             if server.job and not server.job.finished:
                 raise ApiError("Có người khác đang xếp. Thử lại sau tối đa 2 phút." if server.public
                                else "Một lượt xếp khác đang chạy. Chờ lượt đó xong hoặc bấm Dừng.", 409)
             if server.public and server.spend(0) >= server.daily_seconds:
                 raise ApiError("Hôm nay đã hết lượt xếp miễn phí. Bạn vẫn xem được lượt đã ghi và chấm đáp án.", 429)
-            job = server.job = Job(str(data.get("name", ""))[:120], problem, mode, server.spend)
+            job = server.job = Job(str(data.get("name", ""))[:120], problem, mode, server.solver, server.spend)
         if server.public:
             threading.Thread(target=job.watch, daemon=True).start()
         return job.describe()
@@ -345,10 +350,13 @@ def main():
     parser.add_argument("--port", type=int, default=8130)
     parser.add_argument("--public", action="store_true", help="nhận kết nối từ bên ngoài và giới hạn lượt xếp")
     parser.add_argument("--daily-seconds", type=int, default=1200, help="tổng số giây xếp mỗi ngày khi dùng --public")
+    parser.add_argument("--solver", choices=("bolt", "cu"), default="bolt", help="thuật toán của nút xếp 2 phút (mặc định: bolt)")
     args = parser.parse_args()
-    server = Server(args.port, args.public, args.daily_seconds)
+    server = Server(args.port, args.public, args.daily_seconds, args.solver)
     if not server.members and not server.public:
         print(f"Chưa có {ARCHIVE.name} trong Demo_Hackathon/. Trang vẫn chạy với bốn bộ mẫu, đề luyện tập và tệp bạn tải lên.")
+    if args.solver == "bolt" and not bolt.ready():
+        print(bolt.MISSING)
     print(f"Mở http://127.0.0.1:{server.server_port}", flush=True)
     try:
         server.serve_forever()

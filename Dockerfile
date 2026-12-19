@@ -18,4 +18,4 @@ COPY . .
 RUN useradd --no-create-home app
 USER app
 ENV PORT=8080 DAILY_SECONDS=1200 PYTHONDONTWRITEBYTECODE=1
-CMD exec python web/server.py --public --port "$PORT" --daily-seconds "$DAILY_SECONDS"
+CMD exec python web/server.py --solver cu --public --port "$PORT" --daily-seconds "$DAILY_SECONDS"

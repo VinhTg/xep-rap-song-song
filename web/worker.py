@@ -1,6 +1,6 @@
 """Tiến trình con của web: đọc đề từ stdin, chạy bộ giải và in mỗi sự kiện thành một dòng JSON.
 
-    python web/worker.py timed|fast|shelf < de.json
+    python web/worker.py bolt|timed|fast|shelf < de.json
 """
 
 from time import perf_counter
@@ -17,6 +17,7 @@ from threading import Event, Lock, Thread
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from solve_layout import solve_with_report  # noqa: E402
+from validate_layout import validate_layout  # noqa: E402
 
 OUTPUT_LOCK = Lock()
 
@@ -57,6 +58,20 @@ def solve_timed_with_log(problem, improved):
             reader.join()
 
 
+def solve_bolt(problem, improved):
+    """Chạy BOLT và chấm lại từng bố trí bằng checker của web."""
+    import bolt
+
+    for event in bolt.solve(problem):
+        if "log" in event:
+            emit("log", line=event["log"])
+            continue
+        solution = event.get("final") or event["solution"]
+        result = solution, {**validate_layout(problem, solution), "step": {"name": event["step"]}}
+        improved(result)
+    return result
+
+
 def named(step, result):
     """Ghi bước đã tìm ra bố trí, cùng dạng với bộ giải 120 giây."""
     return result[0], {**result[1], "step": {"name": step}}
@@ -75,7 +90,9 @@ def main():
             best = report["n"]
             emit("solution", solution=solution, report=report)
 
-    if mode == "timed":
+    if mode == "bolt":
+        result = solve_bolt(problem, improved)
+    elif mode == "timed":
         result = solve_timed_with_log(problem, improved)
     else:
         result = named("shelf", solve_with_report(problem))

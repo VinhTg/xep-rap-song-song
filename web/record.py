@@ -1,6 +1,7 @@
-"""Ghi dữ liệu thật cho trang giới thiệu: một lượt xếp set_000000 và kết quả benchmark 1.000 test.
+"""Ghi dữ liệu thật cho trang giới thiệu: một lượt BOLT xếp set_000000 và kết quả 1.000 test trong repo BOLT.
 
-    python web/record.py        # mất khoảng 2 phút, ghi vào web/static/data/
+    python web/record.py              # mất khoảng 2 phút, ghi vào web/static/data/
+    python web/record.py --benchmark  # chỉ ghi lại kết quả 1.000 test
 
 Mỗi lượt tìm kiếm cho kết quả hơi khác. Nhịp "cách làm" trong index.html và `tileSets` trong landing.js
 trích số của lượt đang lưu (quét lưới 28 bộ, ô 5 bộ dài 967 mm lặp 5 lần rồi thêm ô 6 bộ), nên ghi lại thì sửa theo.
@@ -20,7 +21,7 @@ sys.path.insert(0, str(ROOT))
 from validate_layout import read_problem  # noqa: E402
 
 ARCHIVE = ROOT / "Demo_Hackathon/ITHackathon-train-74dc598.zip"
-BENCHMARK = ROOT / "docs/benchmark-btc-1000-2026-12-18.jsonl"
+BENCHMARK = ROOT.parent / "ITHackPackingSolver/results/hybrid/full5010/rows.jsonl"  # Bản clone repo BOLT, đặt cạnh repo này.
 RECORDED = "set_000000"
 CHOICES = ("set_000000", "set_000215", "set_000653", "set_000836")  # Bốn bộ rập ở cuối trang giới thiệu.
 
@@ -73,21 +74,26 @@ def write(name, data):
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    rows = sorted((json.loads(line) for line in BENCHMARK.open(encoding="utf-8")), key=lambda row: row["test"])
+    rows = sorted((row for row in map(json.loads, BENCHMARK.open(encoding="utf-8")) if row["part"] == "BTC1000"),
+                  key=lambda row: row["case_id"])
+    assert [row["case_id"] for row in rows] == [f"set_{i:06d}" for i in range(1000)]
     tests = []
     for row in rows:
-        length, width, pieces = read_problem(read_train(row["test"]))
+        length, width, pieces = read_problem(read_train(row["case_id"]))
         ceiling = math.floor(length * width / math.fsum(p.area * p.quantity for p in pieces.values()) + 1e-9)
-        tests.append([row["n"], round(row["utilization_pct"], 2), ceiling])
+        tests.append([row["n"], round(100 * row["utilization"], 2), ceiling])
     write("benchmark.json", {
-        "date": "2026-12-18", "tests": tests, "sets": sum(row["n"] for row in rows),
-        "utilization": sum(row["utilization_pct"] for row in rows) / len(rows),
-        "passed": sum(row["valid"] and row["seconds"] <= 120 for row in rows),
+        "tests": tests, "sets": sum(row["n"] for row in rows),
+        "utilization": 100 * sum(row["utilization"] for row in rows) / len(rows),
+        "passed": sum(row["valid"] and row["wall_s"] <= 120 for row in rows),
     })
     write("choices.json", [{"name": name, "input": read_train(name)} for name in CHOICES])
 
+    if "--benchmark" in sys.argv:
+        return
+
     problem = read_train(RECORDED)
-    shelf, fast, timed = (run(problem, mode) for mode in ("shelf", "fast", "timed"))
+    shelf, fast, timed = (run(problem, mode) for mode in ("shelf", "fast", "bolt"))
     write("recorded.json", {"name": RECORDED, "input": problem, "shelf": shelf[-1], "maxrects": fast[-1], "timed": timed})
 
 

@@ -433,6 +433,8 @@ function explain(line, length) {
 
 /** Cách tìm ra bố trí, theo `report.step` do bộ giải ghi lại. */
 const STEPS = {
+  bolt_blocks: () => ["Ghép khối", "xếp chặt vài bộ thành khối, ghép các khối rồi nén cả dải cho vừa tấm vải"],
+  bolt_tiles: () => ["Lặp ô", "xếp chặt một ô mẫu rồi lặp dọc tấm vải, ô sau trượt sát vào ô trước"],
   shelf: () => ["Xếp theo hàng", "coi mỗi mảnh là một hình chữ nhật rồi xếp thành hàng"],
   maxrects: () => ["MaxRects", "chọn ô chữ nhật trống vừa nhất cho từng mảnh"],
   hybrid: () => ["NFP kết hợp MaxRects", "áp mảnh theo đường biên thật rồi lấp các vùng trống"],
@@ -824,6 +826,10 @@ await guarded("inputError", async () => {
   const samples = await api("/api/samples");
   benchmark = await api("/static/data/benchmark.json");
   state.public = samples.public;
+  if (samples.solver === "cu") {
+    MODE_NAMES.timed = "Ghép ô (bản cũ)";
+    $("solveNote").textContent = "Đang dùng thuật toán ghép ô cũ, tìm trong 114 giây. Xếp nhanh dùng MaxRects.";
+  }
   const option = (name, text = name) => element("option", text, { value: name });
   const groupOf = (label, names) => {
     const group = element("optgroup", undefined, { label });
