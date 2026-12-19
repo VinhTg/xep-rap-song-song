@@ -69,4 +69,5 @@ gcloud projects delete MA_DU_AN
 
 - Mỗi lúc chỉ một người xếp. Đóng hoặc tải lại trang thì lượt của mình dừng sau khoảng 25 giây.
 - Lượt nào quá giờ 30 giây sẽ bị dừng.
-- Không kèm ZIP 1.000 test của ban tổ chức. Trang vẫn có 4 bộ của ban tổ chức, 1.000 đề luyện tập và chỗ mở JSON riêng.
+- `deploy_bolt.ps1` đưa kèm 1.000 test ban tổ chức đã công khai, nếu ZIP đó có trong `Demo_Hackathon/`. Lệnh `--source .` thì không, trang chỉ có 4 bộ của ban tổ chức.
+- Số bộ có thể ít hơn chạy trên máy tính, vì CPU chậm hơn mà thời gian tìm cố định. Trang có ghi chú điều này.

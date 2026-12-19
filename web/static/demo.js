@@ -883,6 +883,7 @@ await guarded("inputError", async () => {
   const samples = await api("/api/samples");
   benchmark = await api("/static/data/benchmark.json");
   state.public = samples.public;
+  $("onlineNote").hidden = !samples.public;
   if (samples.solver === "cu") {
     MODE_NAMES.timed = "Ghép ô (bản cũ)";
     $("solveNote").textContent = "Đang dùng thuật toán ghép ô cũ, tìm trong 114 giây. Xếp nhanh dùng MaxRects.";

@@ -13,7 +13,8 @@ $stage = Join-Path ([IO.Path]::GetTempPath()) "xep-rap-bolt-$PID"
 New-Item -ItemType Directory $stage, "$stage/bolt", "$stage/Demo_Hackathon" | Out-Null
 try {
     Copy-Item -Recurse web, algorithms, examples, solve_layout.py, validate_layout.py $stage
-    Copy-Item Demo_Hackathon/luyen-tap-1000.zip "$stage/Demo_Hackathon"  # Không đưa ZIP của ban tổ chức.
+    # Có cả 1.000 test của ban tổ chức (đã công khai tại github.com/miqua2308/ITHackathon) nếu máy này có ZIP đó.
+    Copy-Item Demo_Hackathon/*.zip "$stage/Demo_Hackathon"
     Copy-Item Dockerfile.bolt "$stage/Dockerfile"
     Copy-Item -Recurse "$Solver/experiments/hybrid_v1" "$stage/bolt"
     Copy-Item "$Solver/requirements.lock.txt" "$stage/bolt"
