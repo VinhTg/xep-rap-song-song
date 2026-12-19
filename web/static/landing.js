@@ -5,7 +5,7 @@ import { pieceIcon, pieceTypes, posesFromRecord, posesFromSolution, vi } from ".
 
 const $ = (id) => document.getElementById(id);
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const sections = ["trai", "khe", "cach", "soi", "chon"];
+const sections = ["trai", "khe", "cach", "soi", "nhom", "chon"];
 const STANDING = 620;  // Số mm vải buông ra khi cuộn vải còn đứng.
 
 const load = async (path, body) => {
@@ -39,6 +39,24 @@ function place(node, opacity, transform = "none") {
   node.style.opacity = opacity;
   node.style.transform = transform;
   node.style.visibility = opacity > 0.005 ? "visible" : "hidden";
+}
+
+/** Bốn mảnh mang tên thành viên, chung đường cắt cong nên ghép khít vào nhau. Tọa độ mm trên tấm vải. */
+function crewTypes(names) {
+  const seams = [(t) => 40 * Math.sin(Math.PI * t), (t) => 150 * Math.sin(Math.PI * t), (t) => 110 * Math.sin(2 * Math.PI * t),
+    (t) => -150 * Math.sin(Math.PI * t), (t) => -40 * Math.sin(Math.PI * t)];
+  const grid = Array.from({ length: 41 }, (_, i) => i / 40);
+  const wide = 1430, left = 140, low = 70, tall = 1360, gap = 12;
+  return pieceTypes({
+    pieces: names.map((name, k) => {
+      const side = (j, shift) => grid.map((t) => [left + j * wide + seams[j](t) + shift, low + t * tall]);
+      const right = side(k + 1, -gap), back = side(k, gap).reverse();
+      const x0 = back[0][0], x1 = right.at(-1)[0];
+      // Mép trên khoét cổ áo, mỗi mảnh sâu một kiểu.
+      const neck = grid.slice(1, -1).map((t) => [x1 + (x0 - x1) * t, low + tall - [150, 70, 70, 150][k] * Math.sin(Math.PI * t) ** 2]);
+      return { id: name, quantity: 1, vertices: [...right, ...neck, ...back] };
+    }),
+  }).map((type) => ({ ...type, name: type.id }));
 }
 
 /* ------------------------------------------------------------------ các nhịp phần chữ */
@@ -80,10 +98,12 @@ function drawText(y) {
     $("scoreUse").textContent = after.note;
   }
 
-  const lift = easeOut(span(entering("soi", y), 0.45, 1)), leave = entering("chon", y);
+  const lift = easeOut(span(entering("soi", y), 0.45, 1)), leave = entering("nhom", y), last = entering("chon", y);
   place($("wThreads"), span(entering("soi", y), 0.45, 0.8) * (1 - span(leave, 0.1, 0.5)), `translate(-50%, ${(1 - lift) * 40}vh)`);
   place($("facts"), span(p4, 0.05, 0.2) * (1 - span(leave, 0, 0.3)));
-  $("chonPin").classList.toggle("in", $("chonPin").classList.contains("in") ? leave > 0.6 : leave > 0.8);
+  const meet = easeOut(span(leave, 0.5, 1));
+  place($("crew"), span(leave, 0.5, 0.85) * (1 - span(last, 0.05, 0.4)), `translateY(${(1 - meet) * 60 - last * 40}px)`);
+  $("chonPin").classList.toggle("in", $("chonPin").classList.contains("in") ? last > 0.6 : last > 0.8);
 }
 
 /* ------------------------------------------------------------------ cảnh 3D */
@@ -108,6 +128,10 @@ class Film {
       return move;
     });
     this.lifted = this.flat.map((state) => ({ ...state, z: 1400, s: 0 }));
+
+    this.gone = this.moves.at(-1)[1].map((state) => ({ ...state, z: 1400, s: 0 }));
+
+    this.crew = new Pieces(stage, crewTypes(data.members), data.members.map(() => 1));
 
     this.sampleTypes = pieceTypes(data.example);
     this.sample = new Pieces(stage, this.sampleTypes, this.sampleTypes.map((type) => type.quantity * 2));
@@ -155,6 +179,7 @@ class Film {
       overview: over(3.6, [0, 0.16]),
       tile: portrait ? shot(stage.world(700, 750), along, 2.3, 3.6, [0, 0.12]) : shot(stage.world(1500, 750), [-0.1, 1, 1], 3.9, 3.1, [0, 0.16]),
       threads: portrait ? shot(new THREE.Vector3(-1.6, 0.42, -0.75), [-0.55, 0.3, 1], 1.6, 3.6, [0, -0.08]) : shot(new THREE.Vector3(0, 0.45, -0.7), [0.06, 0.2, 1], 7.1, 2.9, [0, 0.02]),
+      crew: portrait ? shot(middle, [0, 1, 0.75], 1.66, 2.4, [0, 0.1]) : shot(middle, [0, 1, 0.8], 6.5, 3.3, [0, 0.14]),
       pick: shot(bolt, [-0.04, 0.12, 1], 1.5, portrait ? 4.4 : 3.5, portrait ? [0, -0.02] : [0, 0.12]),
     };
   }
@@ -186,6 +211,22 @@ class Film {
     return states;
   }
 
+  /** Bốn mảnh tên: `up` lơ lửng và tách nhau, `down` nằm khít. Màn hình dọc xếp 2 × 2 cho tên đủ lớn. */
+  crewStates(time) {
+    const { aspect } = this.stage.camera, small = aspect < 0.85;
+    const scale = small ? 0.5 : 1;
+    const down = this.crew.types.map(({ box }, k) => ({
+      x: small ? 3000 + (k % 2 ? 1 : -1) * 370 : box.cx, y: small ? 750 + (k < 2 ? 1 : -1) * 352 : box.cy,
+      z: 2, a: 0, tx: 0, ty: 0, s: scale, set: 1,
+    }));
+    const up = down.map((state, k) => ({
+      ...state, x: 3000 + (state.x - 3000) * 1.04, z: (330 + (k % 2) * 130 + Math.sin(time * 0.9 + k * 1.9) * 30) * scale,
+      a: [0.1, -0.08, 0.07, -0.1][k] + Math.sin(time * 0.5 + k) * 0.03, tx: 0.2 + Math.sin(time * 0.7 + k * 2) * 0.08, ty: [0.2, -0.16, 0.16, -0.2][k],
+      s: scale * 0.92,
+    }));
+    return { up, down, away: up.map((state, k) => ({ ...state, z: 1900 + k * 160, tx: 1.1, s: 0 })) };
+  }
+
   /** Đưa cuộn vải từ thế đứng (lay = 0) xuống nằm bàn rồi trải ra (open = chiều dài vải). */
   bolt(lay, open, time) {
     const key = `${lay}|${open}|${lay < 1 ? time : 0}`;
@@ -200,7 +241,7 @@ class Film {
   draw(y, time) {
     const { stage, frame: shots } = this;
     const p1 = progress("trai", y), p2 = progress("khe", y), p3 = progress("cach", y);
-    const toGap = entering("khe", y), toSteps = entering("cach", y), toThreads = entering("soi", y), toPick = entering("chon", y);
+    const toGap = entering("khe", y), toSteps = entering("cach", y), toThreads = entering("soi", y), toCrew = entering("nhom", y), toPick = entering("chon", y);
     const picking = toPick > 0.5;
     const standing = p1 < 1 && toGap === 0;
 
@@ -209,8 +250,9 @@ class Film {
     const open = picking ? STANDING : lerp(STANDING, stage.length, ease(span(p1, 0.66, 0.98)));
     this.bolt(lay, open, time);
     this.tape.group.visible = !picking && p1 > 0.9;
-    this.threads.mesh.visible = !picking && toThreads > 0.3;
+    this.threads.mesh.visible = !picking && toThreads > 0.3 && toCrew < 0.7;
     this.threads.rise.value = span(toThreads, 0.35, 1) * 0.5 + span(progress("soi", y), 0, 0.4) * 0.5;
+    this.threads.rise.value *= 1 - span(toCrew, 0, 0.7);
     this.threads.time.value = time;
 
     // Mảnh rập
@@ -219,6 +261,8 @@ class Film {
       this.pieces.blend(orbit, orbit, 1);
     } else if (standing) {
       this.pieces.blend(this.orbit(time, easeOut(span(p1, 0.04, 0.4))), this.flat, span(p1, 0.5, 0.92), { stagger: 0.2, arc: 120 });
+    } else if (toCrew > 0) {
+      this.pieces.blend(this.moves.at(-1)[1], this.gone, span(toCrew, 0, 0.6), { stagger: 0.4, arc: 0 });
     } else if (toSteps < 0.35) {
       this.pieces.blend(this.flat, this.lifted, span(toGap, 0.05, 0.75), { stagger: 0.2, arc: 0 });
     } else {
@@ -226,7 +270,13 @@ class Film {
       const t = index ? stepBlend(p3, index) : span(toSteps, 0.4, 1);
       this.pieces.blend(...(index ? this.moves[index] : [this.drop ??= this.dropIn(), this.moves[0][1]]), t, { stagger: 0.55, arc: 320 });
     }
-    this.pieces.group.visible = toGap < 0.98 || toSteps > 0.35;
+    this.pieces.group.visible = picking || toGap < 0.98 || (toSteps > 0.35 && toCrew < 0.6);
+    this.crew.group.visible = !picking && toCrew > 0.3;
+    if (this.crew.group.visible) {
+      const { up, down, away } = this.crewStates(time), settle = span(progress("nhom", y), 0.12, 0.7);
+      if (toCrew < 1) this.crew.blend(away, up, span(toCrew, 0.35, 1), { stagger: 0.35, arc: 0 });
+      else this.crew.blend(up, down, settle, { stagger: 0.45, arc: 60 });
+    }
     this.sample.group.visible = toGap > 0.35 && toSteps < 0.5;
     const { rule } = this;
     if (toGap < 1) this.sample.blend(...this.above, span(toGap, 0.4, 1), { stagger: 0, arc: 0 });
@@ -246,7 +296,8 @@ class Film {
       if (toSteps < 1) this.look(rule.reach > 0.5 ? shots.wider : shots.near, shots.overview, toSteps);
       else if (p3 < 0.5) this.look(shots.overview, shots.tile, span(p3, 0.28, 0.42));
       else this.look(shots.tile, shots.overview, span(p3, 0.52, 0.66));
-    } else this.look(shots.overview, shots.threads, toThreads);
+    } else if (toCrew === 0) this.look(shots.overview, shots.threads, toThreads);
+    else this.look(shots.threads, shots.crew, toCrew);
     const area = picking || standing && p1 < 0.6 ? 2 : toGap > 0.6 && toSteps < 0.3 ? 0.5 : 3.6;
     if (area !== this.area) {
       this.area = area;
@@ -393,7 +444,9 @@ const chosen = document.querySelector("[name=rule]:checked").value;
 showVerdict(chosen, rules[chosen]);
 
 try {
-  film = new Film({ recorded, benchmark, example, rules });
+  const members = [...$("members").children].map((node) => node.textContent);
+  film = new Film({ recorded, benchmark, example, rules, members });
+  document.body.classList.add("has-film");
   if (chosen !== "khe_1mm") film.setRule(chosen);
   setupThreads(film, benchmark.tests);
 } catch (error) {

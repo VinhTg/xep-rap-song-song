@@ -1,0 +1,12 @@
+# Chỉ đưa lên những gì trang web cần. Không đưa test của ban tổ chức.
+*
+!requirements.txt
+!solve_layout.py
+!validate_layout.py
+!algorithms
+!examples
+!web
+!scripts
+!Demo_Hackathon
+Demo_Hackathon/ITHackathon-train-*.zip
+**/__pycache__

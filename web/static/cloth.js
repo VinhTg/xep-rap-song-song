@@ -260,9 +260,9 @@ export class Tape {
 
 const shapeFrom = (points, cx, cy) => new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x - cx, y - cy)));
 
-/** Mặt mảnh rập: vân vải, đường may lùi vào trong, mũi tên canh sợi và mã mảnh. */
-function pieceTexture({ box, points, color, id }) {
-  const scale = Math.min(1.6, 640 / Math.max(box.w, box.h));
+/** Mặt mảnh rập: vân vải, đường may lùi vào trong, mũi tên canh sợi và mã mảnh; `name` in tên người thay cho mã. */
+function pieceTexture({ box, points, color, id, name }) {
+  const scale = Math.min(1.6, (name ? 1280 : 640) / Math.max(box.w, box.h));
   const width = Math.max(8, Math.ceil(box.w * scale)), height = Math.max(8, Math.ceil(box.h * scale));
   return canvasTexture(width, height, (context) => {
     const twill = document.createElement("canvas");
@@ -285,10 +285,20 @@ function pieceTexture({ box, points, color, id }) {
       context.stroke(path);
     };
     // Nét đứt to bị nét màu vải nhỏ hơn phủ lên, còn lại đúng đường may cách mép `inset`.
-    const inset = Math.min(11, Math.min(box.w, box.h) * 0.09) * scale;
+    const inset = Math.min(name ? 34 : 11, Math.min(box.w, box.h) * 0.09) * scale;
     stroke(INK, 2 * inset + 2.4, 0.6, [inset * 0.9, inset * 0.6]);
     stroke(cloth, 2 * inset - 1, 1);
     stroke(INK, 2.4, 0.85);
+
+    if (name) {
+      const words = name.split(" "), given = words.pop();
+      Object.assign(context, { globalAlpha: 1, fillStyle: INK, textAlign: "center" });
+      context.font = `700 ${width * 0.1}px 'Bricolage Grotesque'`;
+      context.fillText(words.join(" "), width / 2, height * 0.4, width * 0.6);
+      context.font = `400 ${width * 0.23}px 'Shrikhand VN'`;
+      context.fillText(given, width / 2, height * 0.63, width * 0.68);
+      return;
+    }
 
     // Mã mảnh chỉ vẽ khi tâm khung bao nằm trong mảnh và còn đủ chỗ.
     if (Math.min(width, height) < 46 || !context.isPointInPath(path, width / 2, height / 2)) return;

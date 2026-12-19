@@ -1,9 +1,11 @@
 """Trang giới thiệu và demo xếp rập, chạy ngoại tuyến trên máy này.
 
     python web/server.py [--port 8130]      rồi mở http://127.0.0.1:8130
+    python web/server.py --public           cho người ngoài vào, xem docs/cloud-run.md
 """
 
 import argparse
+import gzip
 import json
 import math
 import os
@@ -33,10 +35,13 @@ PAGES = {"/": "index.html", "/demo": "demo.html"}
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
                  ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
                  ".json": "application/json; charset=utf-8", ".woff2": "font/woff2", ".svg": "image/svg+xml",
+                 ".webp": "image/webp", ".png": "image/png",
                  ".txt": "text/plain; charset=utf-8"}
 EXAMPLE_INPUT = "vi_du_input"
 EXAMPLE_LAYOUTS = ("khe_1mm", "khe_0_99mm", "bo_do_dang")
 BUDGETS = {"timed": 120, "fast": 8}
+GRACE = 30  # Bản công khai dừng hẳn lượt xếp nào quá giờ chừng này giây.
+SILENCE = 25  # Trang báo "còn đây" mỗi 10 giây; im lâu hơn mức này là người xem đã rời đi.
 MAX_BODY = 32 * 1024 * 1024
 MAX_LENGTH, MAX_WIDTH = 6000, 1500  # Kích thước vải của đề.
 
@@ -45,6 +50,11 @@ class ApiError(Exception):
     def __init__(self, message, status=400):
         super().__init__(message)
         self.status = status
+
+
+def featured_sets():
+    """Bốn bộ rập ở cuối trang giới thiệu, có sẵn kể cả khi thiếu ZIP của ban tổ chức."""
+    return {choice["name"]: choice["input"] for choice in json.loads((STATIC / "data/choices.json").read_text(encoding="utf-8"))}
 
 
 def train_members():
@@ -85,11 +95,13 @@ def summarize(problem):
 class Job:
     """Một lượt xếp: tiến trình worker và các sự kiện nó đã gửi, giữ lại để trang tải lại vẫn xem tiếp được."""
 
-    def __init__(self, name, problem, mode):
+    def __init__(self, name, problem, mode, on_finish=lambda seconds: None):
         self.id, self.name, self.problem, self.mode = uuid.uuid4().hex, name, problem, mode
-        self.started = time.monotonic()
+        self.started = self.seen = time.monotonic()
         self.events = []
         self.finished = self.cancelled = False
+        self.on_finish = on_finish
+        self.stop_message = None
         self.changed = threading.Condition()
         group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
         self.process = subprocess.Popen([sys.executable, str(WEB / "worker.py"), mode], cwd=ROOT,
@@ -108,8 +120,9 @@ class Job:
             pass  # Worker đã dừng; mã thoát bên dưới quyết định thông báo.
         self.process.wait()
         if not done:
-            message = "Đã dừng lượt xếp." if self.cancelled else "Bộ giải dừng giữa chừng. Xem lỗi trong cửa sổ chạy máy chủ."
+            message = self.stop_message or "Bộ giải dừng giữa chừng. Xem lỗi trong cửa sổ chạy máy chủ."
             self.add(json.dumps({"event": "stopped", "cancelled": self.cancelled, "message": message}))
+        self.on_finish(time.monotonic() - self.started)
         with self.changed:
             self.finished = True
             self.changed.notify_all()
@@ -119,15 +132,25 @@ class Job:
             self.events.append(line)
             self.changed.notify_all()
 
-    def cancel(self):
+    def cancel(self, message="Đã dừng lượt xếp.", by_user=True):
         """Dừng worker cùng các tiến trình tìm kiếm mà nó sinh ra."""
         if self.process.poll() is not None:
             return
-        self.cancelled = True
+        self.cancelled, self.stop_message = by_user, message
         if os.name == "nt":
             subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.process.pid)], capture_output=True)
         else:
             os.killpg(self.process.pid, signal.SIGKILL)
+
+    def watch(self):
+        """Dừng lượt quá giờ hoặc không còn ai xem. Không dựa vào kết nối SSE, vì Cloud Run không báo khi nó đứt."""
+        while not self.finished:
+            time.sleep(2)
+            now = time.monotonic()
+            if now - self.started > BUDGETS[self.mode] + GRACE:
+                self.cancel("Lượt xếp quá giờ nên đã bị dừng.", by_user=False)
+            elif now - self.seen > SILENCE:
+                self.cancel("Lượt xếp đã dừng vì mất liên lạc với trang.", by_user=False)
 
     def describe(self):
         return {"id": self.id, "name": self.name, "mode": self.mode, "budget": BUDGETS[self.mode],
@@ -138,23 +161,39 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = os.name != "nt"
 
-    def __init__(self, port):
+    def __init__(self, port, public=False, daily_seconds=0):
+        self.public, self.daily_seconds = public, daily_seconds
+        self.day, self.spent = None, 0
         self.members = train_members()
+        self.featured = featured_sets()
         self.practice = practice_tests()
         self.job = None  # Bộ giải dùng gần hết số lõi, nên mỗi lúc chỉ chạy một lượt.
         self.job_lock = threading.Lock()
-        super().__init__(("127.0.0.1", port), Handler)
+        super().__init__(("0.0.0.0" if public else "127.0.0.1", port), Handler)
+
+    def spend(self, seconds):
+        """Cộng thời gian xếp trong ngày (UTC) và trả về tổng."""
+        today = time.gmtime()[:3]
+        if today != self.day:
+            self.day, self.spent = today, 0
+        self.spent += seconds
+        return self.spent
 
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def send(self, body, content_type, status=200):
+    def send(self, body, content_type, status=200, cache="no-cache"):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
+        if self.server.public and content_type != CONTENT_TYPES[".woff2"]:  # Băng thông ra ngoài tính tiền.
+            self.send_header("Vary", "Accept-Encoding")
+            if "gzip" in self.headers.get("Accept-Encoding", ""):
+                body = gzip.compress(body, 6)
+                self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(body)
@@ -166,7 +205,7 @@ class Handler(BaseHTTPRequestHandler):
         # Chặn trang web khác trỏ tên miền của họ về máy này để gọi bộ giải.
         host = self.headers.get("Host", "").rsplit(":", 1)[0]
         try:
-            if host not in ("127.0.0.1", "localhost"):
+            if not self.server.public and host not in ("127.0.0.1", "localhost"):
                 raise ApiError("Máy chủ chỉ nhận yêu cầu từ máy này.", 403)
             route()
         except ApiError as error:
@@ -191,9 +230,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_static(STATIC / url.path.removeprefix("/static/"))
         elif url.path == "/api/samples":
             job = self.server.job
-            self.send_json({"train": sorted(self.server.members), "example": EXAMPLE_INPUT,
+            self.send_json({"public": self.server.public, "train": sorted(self.server.members or self.server.featured), "example": EXAMPLE_INPUT,
                             "practice": [[test["id"], test["group"]] for test in self.server.practice.values()],
-                            "running": job.describe() if job and not job.finished else None})
+                            "running": job.describe() if job and not job.finished and not self.server.public else None})
         elif url.path == "/api/sample":
             self.send_json(self.read_sample(query.get("name", "")))
         elif url.path == "/api/practice":
@@ -230,6 +269,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(validate_layout(data["input"], data.get("solution")))
         elif self.path == "/api/solve":
             self.send_json(self.start_job(data))
+        elif self.path == "/api/alive":
+            self.find_job(data).seen = time.monotonic()
+            self.send_json({})
         elif self.path == "/api/cancel":
             self.find_job(data).cancel()
             self.send_json({})
@@ -240,12 +282,15 @@ class Handler(BaseHTTPRequestHandler):
         path = path.resolve()
         if not path.is_relative_to(STATIC) or not path.is_file() or path.suffix not in CONTENT_TYPES:
             raise ApiError("Không có tệp này.", 404)
-        self.send(path.read_bytes(), CONTENT_TYPES[path.suffix])
+        cache = "public, max-age=3600" if self.server.public and path.suffix != ".html" else "no-cache"
+        self.send(path.read_bytes(), CONTENT_TYPES[path.suffix], cache=cache)
 
     def read_sample(self, name):
         if name == EXAMPLE_INPUT:
             return json.loads((EXAMPLES / f"{name}.json").read_text(encoding="utf-8"))
         if name not in self.server.members:
+            if name in self.server.featured:
+                return self.server.featured[name]
             raise ApiError("Không có bộ mẫu này.", 404)
         with ZipFile(ARCHIVE) as archive:
             return json.loads(archive.read(self.server.members[name]))
@@ -261,11 +306,17 @@ class Handler(BaseHTTPRequestHandler):
         if mode not in BUDGETS:
             raise ApiError("Chế độ xếp phải là `timed` hoặc `fast`.")
         summarize(problem)
-        with self.server.job_lock:
-            if self.server.job and not self.server.job.finished:
-                raise ApiError("Một lượt xếp khác đang chạy. Chờ lượt đó xong hoặc bấm Dừng.", 409)
-            self.server.job = Job(str(data.get("name", ""))[:120], problem, mode)
-        return self.server.job.describe()
+        server = self.server
+        with server.job_lock:
+            if server.job and not server.job.finished:
+                raise ApiError("Có người khác đang xếp. Thử lại sau tối đa 2 phút." if server.public
+                               else "Một lượt xếp khác đang chạy. Chờ lượt đó xong hoặc bấm Dừng.", 409)
+            if server.public and server.spend(0) >= server.daily_seconds:
+                raise ApiError("Hôm nay đã hết lượt xếp miễn phí. Bạn vẫn xem được lượt đã ghi và chấm đáp án.", 429)
+            job = server.job = Job(str(data.get("name", ""))[:120], problem, mode, server.spend)
+        if server.public:
+            threading.Thread(target=job.watch, daemon=True).start()
+        return job.describe()
 
     def stream(self, job):
         self.send_response(200)
@@ -292,9 +343,12 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--port", type=int, default=8130)
-    server = Server(parser.parse_args().port)
-    if not server.members:
-        print(f"Chưa có {ARCHIVE.name} trong Demo_Hackathon/. Trang vẫn chạy với ví dụ của đề và tệp bạn tải lên.")
+    parser.add_argument("--public", action="store_true", help="nhận kết nối từ bên ngoài và giới hạn lượt xếp")
+    parser.add_argument("--daily-seconds", type=int, default=1200, help="tổng số giây xếp mỗi ngày khi dùng --public")
+    args = parser.parse_args()
+    server = Server(args.port, args.public, args.daily_seconds)
+    if not server.members and not server.public:
+        print(f"Chưa có {ARCHIVE.name} trong Demo_Hackathon/. Trang vẫn chạy với bốn bộ mẫu, đề luyện tập và tệp bạn tải lên.")
     print(f"Mở http://127.0.0.1:{server.server_port}", flush=True)
     try:
         server.serve_forever()

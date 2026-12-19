@@ -1,0 +1,13 @@
+# Giống .dockerignore, cộng Dockerfile: gcloud đọc tệp này khi tải mã lên.
+*
+!requirements.txt
+!solve_layout.py
+!validate_layout.py
+!algorithms
+!examples
+!web
+!scripts
+!Demo_Hackathon
+Demo_Hackathon/ITHackathon-train-*.zip
+**/__pycache__
+!Dockerfile

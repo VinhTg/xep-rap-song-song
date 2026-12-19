@@ -4,16 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Khô Gà Xé Sợi: xếp rập cắt vải</title>
-<meta name="description" content="Bài toán xếp nhiều bộ rập hoàn chỉnh nhất lên một tấm vải 6000 × 1500 mm, và cách TileSqueeze giải trong 120 giây.">
-<link rel="icon" href="/static/icon.svg">
+<meta name="description" content="Bài toán xếp nhiều bộ rập hoàn chỉnh nhất lên một tấm vải 6000 × 1500 mm, và cách BOLT giải trong 120 giây.">
+<link rel="icon" type="image/png" href="/static/img/logo.png">
 <link rel="stylesheet" href="/static/style.css">
 <script type="importmap">{"imports": {"three": "/static/vendor/three.module.js"}}</script>
 <script type="module" src="/static/landing.js"></script>
 </head>
 <body class="landing">
 <header class="nav">
-  <a class="logo" href="#trai">Khô Gà Xé Sợi</a>
-  <a class="pill" href="/demo">Mở bàn cắt</a>
+  <a class="logo" href="#trai"><img src="/static/img/logo.webp" alt="" width="44" height="44">Khô Gà Xé Sợi</a>
+  <nav class="links" aria-label="Trang">
+    <a href="#nhom">Nhóm</a>
+    <a class="pill" href="/demo">Mở bàn cắt</a>
+  </nav>
 </header>
 
 <div class="back" aria-hidden="true">
@@ -65,8 +68,8 @@
         <article class="step"><h2>Xếp theo hàng</h2><p>Coi mỗi mảnh là một hình chữ nhật rồi xếp như sách lên kệ. Chạy chưa tới một giây, nhưng quanh mảnh cong còn nhiều vải trống.</p></article>
         <article class="step"><h2>Lấp ô trống</h2><p>MaxRects nhớ mọi ô chữ nhật còn trống và chọn chỗ vừa nhất cho từng mảnh. Thêm được một bộ.</p></article>
         <article class="step"><h2>Quét theo hình thật</h2><p>Bỏ hình chữ nhật, dò từng vị trí trên lưới theo đường biên thật nên mảnh nhỏ lọt vào chỗ lõm của mảnh lớn. Lên 28 bộ.</p></article>
-        <article class="step"><h2>Ghép một ô mẫu</h2><p>TileSqueeze xoay và lồng vài bộ thật chặt thành một ô. Năm bộ nằm gọn trong 967 mm chiều dài vải.</p></article>
-        <article class="step"><h2>Lặp và trượt sát</h2><p>Ô năm bộ được lặp năm lần, ô sáu bộ lấp phần cuối. Ô sau trượt vào ô trước tới khi khe còn 1,02 mm. Nếu dãy dư một bộ chỉ dài hơn vải dưới 2%, TileSqueeze nén cả dãy cho vừa.</p></article>
+        <article class="step"><h2>Ghép một ô mẫu</h2><p>BOLT xoay và lồng vài bộ thật chặt thành một ô. Năm bộ nằm gọn trong 967 mm chiều dài vải.</p></article>
+        <article class="step"><h2>Lặp và trượt sát</h2><p>Ô năm bộ được lặp năm lần, ô sáu bộ lấp phần cuối. Ô sau trượt vào ô trước tới khi khe còn 1,02 mm. Nếu dãy dư một bộ chỉ dài hơn vải dưới 2%, BOLT nén cả dãy cho vừa.</p></article>
       </div>
       <p class="score" id="score"><b id="scoreSets">24</b><span id="scoreUse">bộ, dùng 66,91% vải</span></p>
     </div>
@@ -84,6 +87,22 @@
         </dl>
         <p class="source">Mỗi sợi là một test của ban tổ chức, cao theo phần vải dùng được. Đo ngày 18/12/2026 bằng checker luyện tập của nhóm. Chọn một sợi để mở test đó.</p>
       </div>
+    </div>
+  </section>
+
+  <section class="beat" id="nhom">
+    <div class="pin">
+      <div class="crew" id="crew">
+        <h2>Nhóm Khô Gà Xé Sợi</h2>
+        <p>Bốn người làm nên BOLT. Nhóm cũng như bộ rập: đủ cả bốn mảnh mới được tính.</p>
+      </div>
+      <!-- Tên lấy từ đây để in lên bốn mảnh vải 3D; danh sách chỉ hiện khi không mở được WebGL. -->
+      <ul class="members" id="members">
+        <li>Nguyễn Chí Thành</li>
+        <li>Lê Trung Vinh</li>
+        <li>Lê Nam Khánh</li>
+        <li>Đào Hồng Kiệt</li>
+      </ul>
     </div>
   </section>
 

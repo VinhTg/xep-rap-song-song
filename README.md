@@ -47,6 +47,8 @@ python web/server.py
 
 Mở <http://127.0.0.1:8130> để xem trang giới thiệu, hoặc <http://127.0.0.1:8130/demo> để vào bàn cắt. Ở bàn cắt, bạn có thể mở JSON của mình, xem bố trí được cải thiện dần, tua lại, đo khe giữa hai mảnh và chấm một đáp án có sẵn.
 
+Muốn đưa trang lên mạng, xem [docs/cloud-run.md](docs/cloud-run.md).
+
 ## Cách hoạt động
 
 Xếp cả tấm vải cùng lúc nghĩa là tìm chỗ cho hàng trăm mảnh, quá khó để làm tốt trong 120 giây. TileSqueeze xếp thật chặt một nhóm nhỏ rồi nhân ra:

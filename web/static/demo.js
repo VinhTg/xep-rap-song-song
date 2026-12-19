@@ -6,7 +6,7 @@ import {
 } from "./layout.js";
 
 const $ = (id) => document.getElementById(id);
-const MODE_NAMES = { timed: "TileSqueeze", fast: "Xếp nhanh", recorded: "TileSqueeze, đã ghi", checked: "Chấm tệp", preview: "Minh họa" };
+const MODE_NAMES = { timed: "BOLT", fast: "Xếp nhanh", recorded: "BOLT, đã ghi", checked: "Chấm tệp", preview: "Minh họa" };
 const PRACTICE_GROUPS = {
   luoi_tron: "Hình tròn xếp dày", tron_khe_1mm: "Hình tròn lớn sát khe 1 mm", tron_trong_rap_L: "Hình tròn trong hõm",
   rang_long: "Đa giác lồng nhau", xoay_cheo: "Dải dài cần xoay", rap_trai_phai: "Cặp rập trái và phải",
@@ -541,6 +541,8 @@ function follow(job) {
     setStatus(`${run.name}: ${best}, ${vi(Math.min(elapsed, job.budget))} / ${job.budget} giây`);
     $("nTime").textContent = `${vi(elapsed, 1)} s`;
   }, 200);
+  // Bản công khai chỉ xếp cho một người mỗi lúc: hết tín hiệu này thì máy chủ nhường chỗ cho người sau.
+  const alive = state.public && setInterval(() => api("/api/alive", { id: job.id }).catch(() => {}), 10000);
   state.run = null;
   stopReplay();
   setLive({ job, stream });
@@ -552,6 +554,7 @@ function follow(job) {
 
   const finish = (message) => {
     clearInterval(clock);
+    clearInterval(alive);
     stream.close();
     setLive(null);
     showError("solveError", message);
@@ -820,6 +823,7 @@ $("saveLog").addEventListener("click", () => {
 await guarded("inputError", async () => {
   const samples = await api("/api/samples");
   benchmark = await api("/static/data/benchmark.json");
+  state.public = samples.public;
   const option = (name, text = name) => element("option", text, { value: name });
   const groupOf = (label, names) => {
     const group = element("optgroup", undefined, { label });
