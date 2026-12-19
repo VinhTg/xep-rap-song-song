@@ -1,0 +1,21 @@
+# Bản web chạy BOLT. Cần mã trong repo riêng tư ITHackPackingSolver, nên chỉ dựng qua scripts/deploy_bolt.ps1:
+# script đó gom web và bolt/ vào một thư mục tạm rồi gửi lên dự án Google Cloud của nhóm.
+FROM python:3.12-slim
+COPY bolt /tmp/bolt
+# Cùng bố cục với scripts/setup_bolt.sh, để web/bolt.py dùng chung đường dẫn.
+RUN mkdir -p /opt/bolt/repo/experiments \
+    && mv /tmp/bolt/hybrid_v1 /opt/bolt/repo/experiments/ \
+    && python -m venv /opt/bolt/venv \
+    && /opt/bolt/venv/bin/pip install --no-cache-dir -r /tmp/bolt/requirements.lock.txt threadpoolctl==3.6.0 \
+    && /opt/bolt/venv/bin/python /opt/bolt/repo/experiments/hybrid_v1/run.py --prepare-runtime \
+    && chmod -R a+rX /opt/bolt && touch /opt/bolt/ready && rm -rf /tmp/bolt
+WORKDIR /app
+COPY web web
+COPY algorithms algorithms
+COPY examples examples
+COPY Demo_Hackathon Demo_Hackathon
+COPY solve_layout.py validate_layout.py ./
+RUN useradd --no-create-home app
+USER app
+ENV PORT=8080 DAILY_SECONDS=1200 PYTHONDONTWRITEBYTECODE=1
+CMD exec /opt/bolt/venv/bin/python web/server.py --solver bolt --public --port "$PORT" --daily-seconds "$DAILY_SECONDS"

@@ -18,7 +18,22 @@ gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregi
 gcloud run deploy xep-rap --source . --region asia-east1 --allow-unauthenticated --cpu 4 --memory 4Gi --min-instances 0 --max-instances 1 --timeout 300 --scaling-cpu-target disabled
 ```
 
-Lệnh cuối in ra địa chỉ `https://…run.app`. Chạy lại đúng lệnh đó để cập nhật trang.
+Lệnh cuối in ra địa chỉ `https://…run.app`. Bản này dùng thuật toán ghép ô cũ.
+
+## Bản chạy BOLT
+
+BOLT nằm trong repo riêng tư ITHackPackingSolver, clone cạnh repo này. Sau khi đã tạo dịch vụ bằng các lệnh trên, dùng script sau để đưa web kèm BOLT lên và để cập nhật về sau:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/deploy_bolt.ps1 -Project MA_DU_AN
+```
+
+- Thêm `-Try` để chỉ tạo một địa chỉ thử `https://bolt---…run.app`, người xem vẫn ở bản cũ.
+- Thêm `-BuildAccount TEN@MA_DU_AN.iam.gserviceaccount.com` nếu dự án dùng tài khoản dựng riêng.
+- Mã BOLT được lưu trong Cloud Storage và Artifact Registry của dự án. Người xem trang không tải được, nhưng ai có quyền trong dự án Google Cloud thì đọc được. Đừng mở công khai hai nơi đó.
+- Đừng chạy lại lệnh `gcloud run deploy --source .` ở trên, vì nó đưa trang về thuật toán cũ.
+
+## Cấu hình
 
 - `--max-instances 1` là bắt buộc: lượt xếp nằm trong bộ nhớ của một máy, nên máy thứ hai sẽ không thấy lượt đó. Nó cũng chặn chi phí tăng theo số máy.
 - `--scaling-cpu-target disabled` giữ cho trang vẫn mở được khi đang xếp. Thiếu nó, Cloud Run thấy bộ giải dùng hết CPU thì coi máy đã đầy và trả lỗi 429 cho người xem khác.

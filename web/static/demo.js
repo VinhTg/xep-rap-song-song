@@ -909,4 +909,5 @@ await guarded("inputError", async () => {
   const wanted = new URLSearchParams(location.search).get("set");
   const first = samples.train.includes(wanted) || samples.practice.some(([name]) => name === wanted) ? wanted : samples.train[0] ?? samples.example;
   await openSample(first);
+  if (wanted && first !== wanted) throw new Error(`Bản này không kèm ${wanted}, nên trang mở ${first}. Bản chạy trên máy có đủ 1.000 test.`);
 });

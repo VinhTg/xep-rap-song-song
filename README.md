@@ -47,7 +47,7 @@ python web/server.py
 
 Mở <http://127.0.0.1:8130> để xem trang giới thiệu, hoặc <http://127.0.0.1:8130/demo> để vào bàn cắt. Ở bàn cắt, bạn có thể mở JSON của mình, xem bố trí được cải thiện dần, tua lại, đo khe giữa hai mảnh và chấm một đáp án có sẵn.
 
-Muốn đưa trang lên mạng, xem [docs/cloud-run.md](docs/cloud-run.md). Bản đưa lên mạng dùng thuật toán ghép ô cũ.
+Muốn đưa trang lên mạng, xem [docs/cloud-run.md](docs/cloud-run.md). Có thể đưa lên kèm BOLT hoặc chỉ dùng thuật toán ghép ô cũ.
 
 #### Chạy web bằng BOLT
 
