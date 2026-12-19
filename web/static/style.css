@@ -17,6 +17,9 @@
   --out: cubic-bezier(.22, .61, .36, 1);
 }
 
+/* Trang cũ hòa thẳng vào trang mới khi chuyển giữa giới thiệu và bàn cắt (bật trong <head> của hai trang). */
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .3s; }
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
 [hidden] { display: none !important; }
 html { background: var(--chalk); }
@@ -132,11 +135,10 @@ html.lenis, html.lenis body { height: auto; }
 
 #soi { height: 260vh; }
 #soi .facts { position: absolute; inset: auto 5vw 8vh; display: flex; justify-content: space-between; align-items: end; gap: 28px; }
-#soi dl { display: flex; flex-wrap: wrap; gap: 12px clamp(20px, 3vw, 48px); }
+#soi dl { flex: 1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px clamp(20px, 3vw, 48px); }
 #soi dl div { display: flex; flex-direction: column-reverse; }
 #soi dd { font: 400 clamp(26px, 2.7vw, 44px)/1.2 var(--display); }
 #soi dt { color: var(--muted); font-size: 15px; }
-#soi .source { flex: 0 1 38ch; font-size: 14px; color: var(--muted); max-width: 38ch; }
 #soi .probe { position: absolute; inset: 0; pointer-events: auto; cursor: crosshair; }
 #soi .facts { z-index: 1; }
 .tag {
@@ -171,7 +173,7 @@ html.lenis, html.lenis body { height: auto; }
 .choice:nth-of-type(3) { right: calc(6vw + clamp(180px, 17vw, 250px)); top: 46vh; --d: .16s; }
 .choice:nth-of-type(4) { right: 4vw; top: 37vh; --d: .08s; }
 .leaving .film { transition: transform .7s cubic-bezier(.6, 0, .8, .3), opacity .6s ease-in .1s; transform: scale(2.4); opacity: 0; }
-.diving .tag { transition: transform .9s var(--out); }
+.diving .tag { transition: transform .4s var(--out); }
 .leaving .beat, .leaving .nav, .leaving .back, .diving .beat, .diving .nav, .diving .back { transition: opacity .35s; opacity: 0; }
 
 /* ---------------------------------------------------------------- trang demo */
@@ -334,4 +336,5 @@ tr.current td { background: var(--paper); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; transition-delay: 0s !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

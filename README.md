@@ -61,6 +61,8 @@ wsl --install -d Ubuntu-24.04 --no-launch
 wsl -d Ubuntu-24.04 -u root -- bash scripts/setup_bolt.sh ../ITHackPackingSolver
 ```
 
+Số liệu 1.000 test trên trang giới thiệu lấy từ lượt đo của BOLT (999 test kịp giờ, 19.217 bộ). Riêng `set_000125` quá giờ ở lượt đó nên được chạy lại ba lần trên máy của nhóm, lần nào cũng hợp lệ với 24 bộ ([kết quả](docs/bolt-set_000125-chay-lai-2026-12-19.jsonl)). Vì vậy trang ghi 1.000/1.000 và 19.241 bộ.
+
 Muốn quay lại thuật toán ghép ô cũ:
 
 ```sh

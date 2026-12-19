@@ -6,7 +6,7 @@ import { pieceIcon, pieceTypes, posesFromRecord, posesFromSolution, vi } from ".
 const $ = (id) => document.getElementById(id);
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const sections = ["trai", "khe", "cach", "soi", "nhom", "chon"];
-const DIVE = 1150;  // Số mili giây máy quay bay tới sợi chỉ được bấm.
+const DIVE = 520;  // Số mili giây máy quay bay tới sợi chỉ được bấm.
 const STANDING = 620;  // Số mm vải buông ra khi cuộn vải còn đứng.
 
 const load = async (path, body) => {
@@ -406,7 +406,8 @@ function setupThreads(film, tests) {
     document.body.classList.add("diving");
     lenis?.stop();
     film.diveTo(index);
-    setTimeout(() => openDemo(name(index)), DIVE);
+    // Gọi trang demo khi đang bay: nó hòa vào đúng lúc máy quay tới sợi (xem @view-transition trong style.css).
+    setTimeout(() => { location.href = `/demo?set=${name(index)}`; }, DIVE * 0.7);
   });
 }
 
