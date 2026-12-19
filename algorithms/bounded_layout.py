@@ -16,6 +16,11 @@ from solve_layout import solve_with_report
 from validate_layout import validate_layout
 
 
+def stamp(name, keep):
+    """Ghi bước đã tìm ra bố trí vào `report["step"]` trước khi chuyển cho `keep`; giao diện web dùng để giải thích."""
+    return lambda candidate: keep((candidate[0], {**candidate[1], "step": {"name": name}}))
+
+
 def search_worker(problem, initial, deadline, output):
     best = initial
 

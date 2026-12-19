@@ -6,7 +6,7 @@ from json import loads
 from time import perf_counter
 
 from .advanced_layout import improve_advanced
-from .bounded_layout import solve_bounded
+from .bounded_layout import solve_bounded, stamp
 from .hybrid_layout import fill_box_gaps, solve_hybrid
 from .quality_layout import fill_empty_strips
 from .raster_layout import improve_raster
@@ -30,22 +30,22 @@ def improve_timed(problem, baseline, deadline, *, on_improvement=None):
             if on_improvement is not None:
                 on_improvement(candidate)
 
-    keep(fill_empty_strips(problem, *best))
+    stamp("fill", keep)(fill_empty_strips(problem, *best))
     raster_end = min(deadline - 8, perf_counter() + 23)
-    keep(improve_raster(problem, *best, deep=True, deadline=raster_end, on_improvement=keep))
-    keep(fill_box_gaps(problem, *best))
+    improve_raster(problem, *best, deep=True, deadline=raster_end, on_improvement=stamp("raster", keep))
+    stamp("fill", keep)(fill_box_gaps(problem, *best))
 
     if best[1]["n"] == baseline[1]["n"] and best[1]["n"] < ceiling and deadline - perf_counter() >= 20:
         solution = pack_sparrow_fast(problem, best[1]["n"] + 1, width, 18, 102,
                                      columns=False, rotation_step=90, compress=True, deadline=deadline)
         if solution is not None:
-            keep((solution, validate_layout(problem, solution)))
+            stamp("sparrow", keep)((solution, validate_layout(problem, solution)))
 
     if best[1]["n"] == baseline[1]["n"] and best[1]["n"] < ceiling and deadline - perf_counter() >= 27:
         solution = pack_sparrow_fast(problem, best[1]["n"] + 1, width, 24, 102,
                                      columns=False, rotation_step=90, compress=True, wider_search=True, deadline=deadline)
         if solution is not None:
-            keep((solution, validate_layout(problem, solution)))
+            stamp("sparrow", keep)((solution, validate_layout(problem, solution)))
 
     attempt = 0
     settings = [(False, 90), (False, 45), (True, 90), (False, None), (True, 45), (True, None)]
@@ -59,8 +59,7 @@ def improve_timed(problem, baseline, deadline, *, on_improvement=None):
         solution = pack_sparrow_fast(problem, target, length if columns else width, seconds, 101 + attempt,
                                      columns=columns, rotation_step=rotation, deadline=deadline)
         if solution is not None:
-            checked = validate_layout(problem, solution)
-            keep((solution, checked))
+            stamp("sparrow", keep)((solution, validate_layout(problem, solution)))
         attempt += 1
     return best
 
@@ -71,7 +70,7 @@ def timed_worker(problem, initial, deadline, output, *, baseline=None, hybrid=No
         if baseline is None:
             if hybrid is None:
                 hybrid = solve_hybrid(problem)
-                output.send(hybrid)
+                stamp("hybrid", output.send)(hybrid)
             baseline, _ = improve_advanced(problem, hybrid, started=started,
                                            deadline=min(deadline - 4, started + 108), on_improvement=output.send)
         improve_timed(problem, baseline, deadline - 2, on_improvement=output.send)
@@ -93,29 +92,30 @@ def strip_worker(problem, initial, deadline, output, latest):
     def incumbent():
         try:
             candidate = loads(latest.read_bytes())
-        except FileNotFoundError:
+        except (FileNotFoundError, PermissionError):  # Windows khóa tệp đúng lúc tiến trình chính thay bản mới.
             return best
         return max((best, candidate), key=lambda pair: pair[1]["n"])
 
+    raster = stamp("raster", keep)
     with output:
-        keep(solve_with_report(problem))
+        stamp("shelf", keep)(solve_with_report(problem))
         if length >= width:
             if sum(piece.quantity for piece in pieces.values()) <= SIMPLE_SET:
                 # Bộ rất ít mảnh thường xếp tốt nhất theo lưới đều, raster tìm ra trong vài giây còn ô mẫu bỏ lỡ.
-                keep(improve_raster(problem, *best, deadline=perf_counter() + 6, on_improvement=keep))
-                keep(improve_raster(problem, *best, deadline=perf_counter() + 9, on_improvement=keep, multi_order=True))
+                improve_raster(problem, *best, deadline=perf_counter() + 6, on_improvement=raster)
+                improve_raster(problem, *best, deadline=perf_counter() + 9, on_improvement=raster, multi_order=True)
             # Ô mẫu Sparrow ghép dọc tấm vải dùng gần hết ngân sách; chừa một lõi cho tiến trình chính.
             search_tiles(problem, deadline - 2, keep, known_count=lambda: incumbent()[1]["n"],
                          workers=max(1, (os.cpu_count() or 2) - 1))
             if deadline - perf_counter() < 20:
                 return
             # Ô mẫu bỏ cuộc sớm (ví dụ mảnh chỉ vừa khổ vải khi xoay đúng một góc lẻ): dùng các bước cũ.
-        keep(improve_raster(problem, *best, deadline=min(deadline - 3, perf_counter() + 13), on_improvement=keep))
-        keep(improve_raster(problem, *incumbent(), deadline=min(deadline - 48, perf_counter() + 39),
-                            on_improvement=keep, multi_order=True))
-        tile_strips(problem, incumbent()[1]["n"], min(deadline - 19, perf_counter() + 32), keep)
-        repack_tail(problem, incumbent(), min(deadline - 16, perf_counter() + 20), keep)
-        search_strip(problem, incumbent()[1]["n"], ceiling, deadline - 2, keep,
+        improve_raster(problem, *best, deadline=min(deadline - 3, perf_counter() + 13), on_improvement=raster)
+        improve_raster(problem, *incumbent(), deadline=min(deadline - 48, perf_counter() + 39),
+                       on_improvement=raster, multi_order=True)
+        tile_strips(problem, incumbent()[1]["n"], min(deadline - 19, perf_counter() + 32), stamp("strips", keep))
+        repack_tail(problem, incumbent(), min(deadline - 16, perf_counter() + 20), stamp("tail", keep))
+        search_strip(problem, incumbent()[1]["n"], ceiling, deadline - 2, stamp("sparrow", keep),
                      known_count=lambda: incumbent()[1]["n"])
 
 

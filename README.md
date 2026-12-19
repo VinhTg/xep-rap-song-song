@@ -23,6 +23,18 @@ python validate_layout.py examples/vi_du_input.json ket_qua_120_giay.json
 
 Dùng tên đầu ra mới khi chạy lại. Solver mở tệp ở chế độ tạo mới để bảo vệ kết quả đã lưu. Xem các chế độ khác bằng `python solve_layout.py --help`.
 
+## Trang giới thiệu và bàn cắt 3D
+
+```sh
+python web/server.py
+```
+
+Mở <http://127.0.0.1:8130> để xem trang giới thiệu, hoặc <http://127.0.0.1:8130/demo> để vào bàn cắt. Trang chạy ngoại tuyến và chỉ nhận yêu cầu từ máy này. Nhấn `Ctrl+C` để dừng, đổi cổng bằng `--port`.
+
+Để có 1.000 bộ mẫu của ban tổ chức, đặt `ITHackathon-train-74dc598.zip` vào `Demo_Hackathon/` như [hướng dẫn benchmark](docs/benchmark.md#đối-chiếu-với-dữ-liệu-ban-tổ-chức). Thiếu tệp này, trang vẫn chạy với ví dụ của đề, 1.000 test luyện tập chia theo nhóm và JSON bạn mở. Mỗi test luyện tập có sẵn mốc số bộ và bố trí minh họa để so.
+
+Ở bàn cắt, **Xếp vải** chạy TileSqueeze với hạn 120 giây và **Xếp nhanh** chạy MaxRects trong vài giây. Mỗi bố trí hợp lệ mới hiện ngay trên bàn, kèm một câu nói vì sao xếp lại: thêm mấy bộ và nhờ thuật toán nào. Sau khi xếp có thể tua lại, cắt vải, soi vải thừa, đo khe giữa hai mảnh và tải JSON. Mục **Chấm đáp án có sẵn** dùng cùng bộ kiểm tra với `validate_layout.py`.
+
 ## Đọc kết quả
 
 Bộ kiểm tra luyện tập trả về `valid` (tính hợp lệ), `n` (số bộ hoàn chỉnh), `WA` (diện tích vải thừa, mm²) và `utilization_pct` (tỷ lệ vải được sử dụng). Với một đầu vào cố định, mỗi bộ hợp lệ được thêm vào làm giảm `WA` đúng bằng diện tích của một bộ.
@@ -48,6 +60,7 @@ python validate_layout.py examples/vi_du_input.json examples/khe_1mm.json
 | [algorithms/](algorithms/) | MaxRects, No-Fit Polygon, tìm kiếm theo lưới, Spyrrow và điều phối tiến trình |
 | [examples/](examples/) | Một đầu vào và ba bố trí để thử checker |
 | [Demo_Hackathon/](Demo_Hackathon/) | Bộ 1.000 đề luyện tập và các ca đối chứng |
+| [web/](web/) | Máy chủ, trang giới thiệu và bàn cắt 3D. `web/record.py` ghi lại dữ liệu mẫu của trang |
 | [docs/benchmark.md](docs/benchmark.md) | Cách chạy benchmark, tiếp tục lượt đo và đọc kết quả |
 
 Các kết quả trong repo được đánh giá bằng checker luyện tập. Chế độ `--timed` trả bố trí hợp lệ tốt nhất tìm được trong thời gian chạy.

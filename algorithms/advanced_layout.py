@@ -3,17 +3,18 @@
 from functools import partial
 from time import perf_counter
 
-from .bounded_layout import solve_bounded
+from .bounded_layout import solve_bounded, stamp
 from .hybrid_layout import solve_hybrid
 from .raster_layout import improve_raster
 from .sparrow_layout import improve_sparrow
 
 
 def improve_advanced(problem, baseline, *, started, deadline, on_improvement=None):
-    raster = improve_raster(problem, *baseline, deadline=min(started + 65, deadline), on_improvement=on_improvement)
+    found = on_improvement or (lambda candidate: None)
+    raster = improve_raster(problem, *baseline, deadline=min(started + 65, deadline), on_improvement=stamp("raster", found))
     if raster[1]["n"] > baseline[1]["n"]:
         return raster, raster[1]["n"]
-    return improve_sparrow(problem, *raster, deadline=deadline, on_improvement=on_improvement), raster[1]["n"]
+    return improve_sparrow(problem, *raster, deadline=deadline, on_improvement=stamp("sparrow", found)), raster[1]["n"]
 
 
 def advanced_worker(problem, initial, deadline, output, *, baseline=None, started=None):

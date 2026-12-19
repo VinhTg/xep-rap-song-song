@@ -259,6 +259,9 @@ def _split(tiles, offsets, variants, parts):
 def _debug(message):
     if os.environ.get("TILE_DEBUG"):
         print(message, file=sys.stderr, flush=True)
+    if path := os.environ.get("TILE_LOG"):  # Giao diện web đọc tệp này để hiện tiến độ.
+        with open(path, "a", encoding="utf-8") as log:
+            log.write(message + "\n")
 
 
 def _plans(library, main, length):
@@ -298,12 +301,13 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
     lock = Lock()
     squeezed = {}  # Số bộ đã thử nén -> độ dài dãy lúc bắt đầu.
 
-    def accept(solution, report):
+    def accept(solution, report, **step):
+        """`step` cho biết bố trí có được nhờ ghép ô hay nhờ nén, kèm số đo để giao diện web giải thích."""
         nonlocal found
         with lock:
             if report["valid"] and report["n"] > found:
                 found = report["n"]
-                keep((solution, report))
+                keep((solution, {**report, "step": step}))
 
     def density(sets):
         return sets * set_area / (library[sets].extent * width)
@@ -328,7 +332,7 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
             solution = _layout(tiles, offsets, variants)
             report = validate_layout(problem, solution)
             if report["valid"] and report["n"] == total:
-                accept(solution, report)
+                accept(solution, report, name="tiles", tiles=order, extent=round(library[main].extent, 1))
                 return
 
     def squeeze_target():
@@ -347,7 +351,7 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
         return best
 
     def run_squeeze(parts):
-        groups, goal = [], 0
+        groups, goal, start = [], 0, 0.0
         while deadline - perf_counter() >= 10:
             if max(found, known_count()) + 1 != goal:
                 with lock:
@@ -355,6 +359,7 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
                 if target is None:
                     return
                 used, tiles, offsets, variants = target
+                start = used
                 goal = max(found, known_count()) + 1
                 parts_of_line = _split(tiles, offsets, variants, parts)
                 groups = [_Group(problem, pieces, *part) for part in parts_of_line]
@@ -373,7 +378,7 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
                 layout = _layout(line, offsets, variants)
                 report = validate_layout(problem, layout)
                 _debug(f"  vừa tấm vải: hợp lệ={report['valid']} n={report['n']} {report.get('error', '')}")
-                accept(layout, report)
+                accept(layout, report, name="squeeze", before=round(start, 1), after=round(used, 1))
             elif used - length > (before - used) * (deadline - perf_counter()) / SQUEEZE_ROUND:
                 return  # Vòng sau bớt ít hơn vòng trước, nên chắc chắn không kịp: trả luồng cho việc tìm ô.
 

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bàn cắt | Khô Gà Xé Sợi</title>
+<link rel="icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/style.css">
+<script type="importmap">{"imports": {"three": "/static/vendor/three.module.js"}}</script>
+<script type="module" src="/static/demo.js"></script>
+</head>
+<body class="demo">
+<header class="nav">
+  <a class="logo" href="/">Khô Gà Xé Sợi</a>
+  <a href="/">Giới thiệu</a>
+</header>
+
+<aside class="panel" aria-label="Thiết lập">
+  <section>
+    <h1 class="sr">Bàn cắt: thử thuật toán xếp rập</h1>
+    <h2>Bộ rập</h2>
+    <label class="field">Bộ mẫu
+      <select id="sample"></select>
+    </label>
+    <div class="row">
+      <button class="pill ghost small" id="random" type="button">Bộ ngẫu nhiên</button>
+      <button class="pill ghost small" id="openInput" type="button">Mở tệp JSON</button>
+      <button class="pill ghost small" id="togglePaste" type="button" aria-expanded="false" aria-controls="pasteBox">Dán JSON</button>
+      <input id="inputFile" type="file" accept=".json,application/json" hidden>
+    </div>
+    <form id="pasteBox" hidden>
+      <label class="field">JSON đầu vào
+        <textarea id="pasteText" spellcheck="false" placeholder='{"L": 6000, "W": 1500, "pieces": [...]}'></textarea>
+      </label>
+      <button class="pill small" type="submit">Dùng JSON này</button>
+    </form>
+    <p class="error" id="inputError" role="alert" hidden></p>
+    <dl class="facts-mini" id="facts"></dl>
+    <button class="pill ghost small" id="preview" type="button" hidden>Xem bố trí minh họa</button>
+    <ul class="types" id="types" aria-label="Các loại mảnh trong một bộ"></ul>
+  </section>
+
+  <section class="solve">
+    <h2>Xếp</h2>
+    <button class="pill tape" id="solve" type="button">Xếp vải, 2 phút</button>
+    <button class="pill ghost" id="fast" type="button">Xếp nhanh, vài giây</button>
+    <button class="pill" id="stop" type="button" hidden>Dừng</button>
+    <button class="pill ghost small" id="recorded" type="button">Xem lượt đã ghi</button>
+    <p class="note" id="solveNote">TileSqueeze tìm trong 114 giây. Xếp nhanh dùng MaxRects.</p>
+    <p class="error" id="solveError" role="alert" hidden></p>
+  </section>
+
+  <section>
+    <h2>Chấm đáp án có sẵn</h2>
+    <p class="note">Mở JSON đầu ra để chấm theo luật của đề, hoặc thử ba bố trí mẫu.</p>
+    <div class="row">
+      <button class="pill ghost small" id="openLayout" type="button">Mở đáp án</button>
+      <button class="pill ghost small" data-layout="khe_1mm" type="button">Khe 1 mm</button>
+      <button class="pill ghost small" data-layout="khe_0_99mm" type="button">Khe 0,99 mm</button>
+      <button class="pill ghost small" data-layout="bo_do_dang" type="button">Bộ thiếu mảnh</button>
+      <input id="layoutFile" type="file" accept=".json,application/json" hidden>
+    </div>
+    <p class="error" id="layoutError" role="alert" hidden></p>
+  </section>
+</aside>
+
+<main class="work">
+  <div class="table3d" id="table">
+    <canvas id="canvas" aria-label="Bàn cắt 3D: tấm vải và các mảnh đã xếp. Số liệu nằm ngay bên dưới."></canvas>
+    <div class="bar top">
+      <p class="status" id="status" role="status">Đang mở bàn cắt…</p>
+      <div class="group">
+        <button class="pill ghost small" id="view" type="button" aria-pressed="false">Nhìn từ trên</button>
+        <button class="pill ghost small" id="fit" type="button">Vừa khung</button>
+      </div>
+    </div>
+    <div class="bar bottom">
+      <button class="pill ghost small" id="cut" type="button" disabled>Cắt vải</button>
+      <button class="pill ghost small" id="waste" type="button" aria-pressed="false" disabled>Soi vải thừa</button>
+      <button class="pill ghost small" id="measure" type="button" aria-pressed="false" disabled>Đo khe</button>
+    </div>
+    <div class="tag" id="tag" hidden></div>
+  </div>
+
+  <p class="reason" id="reason" aria-live="polite" hidden></p>
+
+  <dl class="numbers" id="numbers">
+    <div><dt>Bộ hoàn chỉnh</dt><dd id="nSets">–</dd><small id="nSetsNote"></small></div>
+    <div><dt>Dùng vải</dt><dd id="nUse">–</dd><small id="nUseNote"></small></div>
+    <div><dt>Vải thừa (WA)</dt><dd id="nWaste">–</dd><small>mm²</small></div>
+    <div><dt>Thời gian</dt><dd id="nTime">–</dd><small id="nTimeNote"></small></div>
+    <div id="nCheckBox"><dt>Checker</dt><dd id="nCheck">–</dd><small id="nCheckNote"></small></div>
+  </dl>
+  <p class="error" id="checkError" hidden></p>
+
+  <div class="gauge" id="gauge" hidden>
+    <span id="gaugeText"></span>
+    <div class="track" aria-hidden="true"><div class="fill" id="gaugeFill"></div><div class="over" id="gaugeOver"></div><div class="limit"></div></div>
+  </div>
+
+  <section class="replay" id="replay" aria-label="Tua lại lượt xếp" hidden>
+    <button class="pill small" id="play" type="button">Phát lại</button>
+    <div class="marks" id="marks"></div>
+  </section>
+
+  <div class="halves">
+    <section>
+      <h2>Nhật ký</h2>
+      <ol class="log" id="log"><li><time></time><span>Các mốc của lượt xếp sẽ hiện ở đây.</span></li></ol>
+      <div class="row"><button class="pill ghost small" id="saveLog" type="button" disabled>Tải nhật ký</button></div>
+    </section>
+    <section>
+      <h2>Các lần chạy</h2>
+      <div class="scroll-x">
+        <table>
+          <thead><tr><th>Lần</th><th>Bộ rập</th><th>Cách xếp</th><th>Số bộ</th><th>Dùng vải</th><th>Thời gian</th><th>Checker</th></tr></thead>
+          <tbody id="runs"><tr><td colspan="7">Chưa có lần chạy nào. Bấm “Xếp nhanh” để có kết quả sau vài giây.</td></tr></tbody>
+        </table>
+      </div>
+      <div class="row">
+        <button class="pill ghost small" id="saveSolution" type="button" disabled>Tải JSON đáp án</button>
+        <button class="pill ghost small" id="saveSite" type="button" disabled>Tải JSON cho trang BTC</button>
+      </div>
+    </section>
+  </div>
+</main>
+<noscript>Trang này cần JavaScript để vẽ bàn cắt và gọi bộ giải.</noscript>
+</body>
+</html>
