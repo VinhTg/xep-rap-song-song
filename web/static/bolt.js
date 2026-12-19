@@ -51,7 +51,7 @@ function trialEntry({ t, trial }, length) {
   const last = after ?? before;
   const over = (excess) => `${mm(excess * length)} (${percent(excess)})`;
   const why = ["Nhánh 2A giữ chắc sơ đồ hợp lệ đang có, đồng thời thử một dải nhiều hơn một bộ. Độ dư là phần dải vượt mép so với chiều dài tấm."];
-  if (opened) why.push(`Độ dư nằm trong khoảng 1% đến 6% nên BOLT mở biên: cho mảnh đi qua đường nối. ${after < before ? `Dải rút từ ${over(before)} còn ${after > 0 ? over(after) : "vừa tấm"}.` : "Lần này dải không ngắn lại."}`);
+  if (opened) why.push(`Độ dư nằm trong khoảng 1% đến 6% nên BOLT mở biên: cho mảnh đi qua đường nối. ${(before - after) * length >= 1 ? `Dải rút từ ${over(before)} còn ${after > 0 ? over(after) : "vừa tấm"}.` : "Lần này dải hầu như không ngắn lại."}`);
   if (squeezed) why.push(`Độ dư còn ${percent(last)}, trong mức 4%, nên BOLT nén tinh. ${adopted ? "Dải đã vừa tấm và qua kiểm tra." : "Chưa gỡ hết chồng lấn nên giữ sơ đồ cũ."}`);
   else if (last > 0.04) why.push("Độ dư vượt mức 4% của bước nén tinh nên BOLT giữ sơ đồ cũ để kịp giờ.");
   const text = last > 0 ? `Thử ${target} bộ: dải vượt ${over(last)}` : `Thử ${target} bộ: dải vừa tấm`;

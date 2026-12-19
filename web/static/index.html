@@ -23,7 +23,7 @@
   <span class="word left" id="wLeft">Xếp</span>
   <span class="word right" id="wRight">Khít</span>
   <span class="word one" id="wOne">Một <br>bộ</span>
-  <span class="word twelve" id="wTwelve">12 <br>mảnh</span>
+  <span class="word twelve" id="wTwelve">9 <br>mảnh</span>
   <span class="word threads" id="wThreads">1.000 sợi</span>
 </div>
 <canvas class="film" id="film" aria-hidden="true"></canvas>
@@ -40,7 +40,7 @@
         </div>
       </div>
       <p class="size" id="size"><span class="enter" style="--i: 2; display: block">Chỗ trống cộng lại có khi đủ cả một bộ, nhưng nằm rải rác nên không cắt được. Muốn thêm bộ, phải dồn cả tấm.</span></p>
-      <p class="set" id="setText">Đây là 12 mảnh của bộ rập set_000000. Chỉ bộ đủ cả 12 mới được tính, nên mảnh lẻ xếp vào chỗ trống không thêm điểm nào.</p>
+      <p class="set" id="setText">Đây là 9 mảnh của bộ rập set_000107. Chỉ bộ đủ cả 9 mới được tính, nên mảnh lẻ xếp vào chỗ trống không thêm điểm nào.</p>
     </div>
   </section>
 
@@ -65,13 +65,14 @@
   <section class="beat" id="cach">
     <div class="pin">
       <div class="steps" id="steps">
-        <article class="step"><h2>Xếp theo hàng</h2><p>Coi mỗi mảnh là một hình chữ nhật rồi xếp như sách lên kệ. Chạy chưa tới một giây, nhưng quanh mảnh cong còn nhiều vải trống.</p></article>
-        <article class="step"><h2>Lấp ô trống</h2><p>MaxRects nhớ mọi ô chữ nhật còn trống và chọn chỗ vừa nhất cho từng mảnh. Thêm được một bộ.</p></article>
-        <article class="step"><h2>Quét theo hình thật</h2><p>Bỏ hình chữ nhật, dò từng vị trí trên lưới theo đường biên thật nên mảnh nhỏ lọt vào chỗ lõm của mảnh lớn. Lên 28 bộ.</p></article>
-        <article class="step"><h2>Ghép một ô mẫu</h2><p>BOLT xoay và lồng vài bộ thật chặt thành một ô. Năm bộ nằm gọn trong 967 mm chiều dài vải.</p></article>
-        <article class="step"><h2>Lặp và trượt sát</h2><p>Ô năm bộ được lặp năm lần, ô sáu bộ lấp phần cuối. Ô sau trượt vào ô trước tới khi khe còn 1,02 mm. Nếu dãy dư một bộ chỉ dài hơn vải dưới 2%, BOLT nén cả dãy cho vừa.</p></article>
+        <article class="step"><h2>Giữ sẵn một sơ đồ</h2><p>Với bộ rập set_000107, chưa tới một giây BOLT đã có 24 bộ hợp lệ. Từ đây hai nhánh cùng tìm cách xếp tốt hơn, chung 3 lõi và 120 giây.</p></article>
+        <article class="step"><p class="lane-name"><b class="branch" data-branch="2A">2A</b>Nhánh ghép khối</p><h2>Dựng khối</h2><p>Xếp vài bộ chung một khối để mảnh của bộ này lấp vào hốc của bộ kia. Khối này chứa 4 bộ, dài 758 mm. BOLT dựng nhiều cỡ khối, khối nhỏ làm điểm xuất phát cho khối lớn.</p></article>
+        <article class="step"><p class="lane-name"><b class="branch" data-branch="2A">2A</b>Nhánh ghép khối</p><h2>Ghép khối</h2><p>Chọn tổ hợp khối cho nhiều bộ nhất, thử xoay khối 180° rồi đẩy sát nhau. Bảy khối 4 bộ và một khối 3 bộ cho 31 bộ.</p></article>
+        <article class="step"><p class="lane-name"><b class="branch" data-branch="2A">2A</b>Nhánh ghép khối</p><h2>Nén dải</h2><p>BOLT ghép thử dải 32 bộ bằng tổ hợp khối khác, dài hơn tấm vải 60 mm. Sau đó cho mảnh rời khỏi khối, đi qua đường nối, rồi dịch và xoay từng mảnh tới khi cả dải vừa tấm. Thêm được một bộ.</p></article>
+        <article class="step"><p class="lane-name"><b class="branch" data-branch="2B">2B</b>Nhánh lặp ô, chạy cùng lúc với 2A</p><h2>Lặp ô</h2><p>Nhánh thứ hai tìm một ô thật kín để lặp dọc tấm. Ô chính chứa 6 bộ, dài 1.125 mm, phần cuối tấm dùng ô phụ nhỏ hơn. Nhánh này được 31 bộ.</p></article>
+        <article class="step"><h2>Kiểm tra rồi chọn</h2><p>Sơ đồ phải đủ mảnh, nằm trong tấm và đủ khe. BOLT lấy sơ đồ nhiều bộ hơn, ở đây là 32 bộ của nhánh ghép khối. Với bộ rập set_000349, nhánh lặp ô thắng 15 so với 14 bộ.</p></article>
       </div>
-      <p class="score" id="score"><b id="scoreSets">24</b><span id="scoreUse">bộ, dùng 66,91% vải</span></p>
+      <p class="score" id="score"><b id="scoreSets">24</b><span id="scoreUse">bộ, dùng 62,68% vải</span></p>
     </div>
   </section>
 

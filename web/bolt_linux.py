@@ -5,6 +5,7 @@
 
 import json
 import os
+import signal
 import subprocess
 import sys
 import threading
@@ -20,7 +21,10 @@ METRICS = ("H_base/g2.metrics.json", "H_base/H_base.metrics.json")  # 2A ghi m�
 
 
 def emit(**event):
-    print(json.dumps(event, ensure_ascii=False, separators=(",", ":")), flush=True)
+    try:
+        print(json.dumps(event, ensure_ascii=False, separators=(",", ":")), flush=True)
+    except OSError:
+        pass  # Web đã đóng; luồng canh stdin lo việc dọn.
 
 
 def pick_cores():
@@ -61,19 +65,23 @@ def summarize_blocks(metrics):
             "blocks": [{"k": block["k"], "length": block["length"]} for block in log.get("blocks", [])]}
 
 
-def stop_when_abandoned(solver, done):
-    sys.stdin.buffer.read()
-    if done.is_set():
-        return
+def stop(solver):
+    """Dừng BOLT cùng nhánh 2B, vốn chạy trong phiên riêng nên không chết theo."""
     try:
         children = psutil.Process(solver.pid).children(recursive=True)
     except psutil.NoSuchProcess:
-        children = []
-    for process in [solver, *children]:
+        return
+    for process in [*children, solver]:
         try:
             process.kill()
         except (psutil.NoSuchProcess, ProcessLookupError):
             pass
+
+
+def stop_when_abandoned(solver, done):
+    sys.stdin.buffer.read()
+    if not done.is_set():
+        stop(solver)
 
 
 def read_json(path):
@@ -84,16 +92,19 @@ def read_json(path):
 
 
 def main():
+    # Web dừng lượt xếp thì WSL gửi SIGHUP; phải sống tiếp để dọn các tiến trình con.
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)
     problem = sys.stdin.buffer.readline()
     pick_cores()
-    with TemporaryDirectory(prefix="bolt-web-") as folder:
+    with TemporaryDirectory(prefix="bolt-web-", ignore_cleanup_errors=True) as folder:
         home = Path(folder)
         (home / "input.json").write_bytes(problem)
         # compare.py in mọi thứ vào stdout; chuyển sang stderr để stdout chỉ có sự kiện.
         solver = subprocess.Popen([sys.executable, "-B", ENTRY, "--input", str(home / "input.json"), "--output", str(home / "output.json")],
                                   stdin=subprocess.DEVNULL, stdout=sys.stderr, env={**os.environ, "TMPDIR": folder, "TILE_DEBUG": "1"})
         done = threading.Event()
-        threading.Thread(target=stop_when_abandoned, args=(solver, done), daemon=True).start()
+        watcher = threading.Thread(target=stop_when_abandoned, args=(solver, done), daemon=True)
+        watcher.start()
 
         seen, position, started = {}, 0, False
         while True:
@@ -132,9 +143,10 @@ def main():
                         emit(branch_a=summarize_blocks(metrics))
             if solver.poll() is not None:
                 break
-        done.set()
         if solver.returncode:
+            watcher.join(5)  # Web dừng lượt xếp: chờ dọn hết tiến trình con rồi mới thoát.
             return solver.returncode
+        done.set()
         final = read_json(home / "output.json")
         details = (read_json(home / "output.metrics.json") or {}).get("details", {})
         emit(final=final, choice={
@@ -147,5 +159,4 @@ def main():
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     code = main()
-    sys.stdout.flush()
     os._exit(code)  # Luồng canh stdin còn đang chờ đọc; thoát bình thường sẽ treo ở đó.

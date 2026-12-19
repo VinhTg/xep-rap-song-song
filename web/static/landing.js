@@ -62,8 +62,8 @@ function crewTypes(names) {
 /* ------------------------------------------------------------------ các nhịp phần chữ */
 
 // Mốc trong nhịp "cách làm": mỗi bước giữ một đoạn rồi bố trí biến hình sang bước sau.
-const STEP_AT = [0, 0.2, 0.4, 0.6, 0.8];
-const stepBlend = (p, i) => span(p, STEP_AT[i] - 0.09, STEP_AT[i] + 0.04);
+const STEP_AT = [0, 0.17, 0.34, 0.5, 0.67, 0.84];
+const stepBlend = (p, i) => span(p, STEP_AT[i] - 0.08, STEP_AT[i] + 0.035);
 let steps = [];
 let film = null;
 
@@ -88,7 +88,7 @@ function drawText(y) {
   const now = STEP_AT.findLastIndex((_, i) => i === 0 || stepBlend(p3, i) > 0.5);
   const shown = entering("cach", y) > 0.8 && p4 === 0 ? 1 - span(entering("soi", y), 0, 0.4) : 0;
   [...$("steps").children].forEach((node, i) => {
-    const t = i === 0 ? 1 : stepBlend(p3, i), next = i === 4 ? 0 : stepBlend(p3, i + 1);
+    const t = i === 0 ? 1 : stepBlend(p3, i), next = i === STEP_AT.length - 1 ? 0 : stepBlend(p3, i + 1);
     place(node, shown * span(t, 0.5, 0.9) * (1 - span(next, 0.05, 0.4)), `translateY(${(1 - easeOut(t)) * 34 - next * 34}px)`);
   });
   place($("score"), shown);
@@ -115,12 +115,12 @@ class Film {
     this.tape = new Tape(stage);
     this.threads = new Threads(stage, data.benchmark.tests.map(([, use]) => use));
 
-    const types = pieceTypes(data.recorded.input);
+    const types = pieceTypes(data.story.input);
     const layouts = steps.map((step) => posesFromRecord(step.poses));
     const most = types.map((type) => Math.max(type.quantity, ...layouts.map((poses) => poses.filter((pose) => pose.type === type.index).length)));
     this.pieces = new Pieces(stage, types, most);
     this.flat = this.pieces.floating(stage.width);
-    // Chuỗi bố trí: một bộ lơ lửng → năm bố trí thật. Mỗi lần ghép lấy trạng thái cuối của lần trước.
+    // Chuỗi bố trí: một bộ lơ lửng → sáu bố trí thật của một lượt BOLT. Mỗi lần ghép lấy trạng thái cuối của lần trước.
     let from = this.flat;
     this.moves = layouts.map((poses) => {
       const move = this.pieces.arrange(from, poses, (type, target) => ({ ...hidden(target.x + 200, 2100, 700), a: target.a + 1.2, tx: 0.8 }));
@@ -177,7 +177,7 @@ class Film {
       near: shot(stage.world(461, 34, 8), [0.12, 1, 0.85], 0.16, Math.min(0.13, 0.2 / camera.aspect), portrait ? [0, 0] : [0.12, 0.2]),
       wider: shot(stage.world(545, 34, 8), [0.12, 1, 0.85], 0.42, 0.38, portrait ? [0, 0] : [0.08, 0.2]),
       overview: over(3.6, [0, 0.16]),
-      tile: portrait ? shot(stage.world(700, 750), along, 2.3, 3.6, [0, 0.12]) : shot(stage.world(1500, 750), [-0.1, 1, 1], 3.9, 3.1, [0, 0.16]),
+      block: portrait ? shot(stage.world(450, 750), along, 2.3, 3.2, [0, 0.1]) : shot(stage.world(400, 750), [-0.1, 1, 1], 2.9, 2.5, [0, 0.16]),
       threads: portrait ? shot(new THREE.Vector3(-1.6, 0.42, -0.75), [-0.55, 0.3, 1], 1.6, 3.6, [0, -0.08]) : shot(new THREE.Vector3(0, 0.45, -0.7), [0.06, 0.2, 1], 7.1, 2.9, [0, 0.02]),
       crew: portrait ? shot(middle, [0, 1, 0.75], 1.66, 2.4, [0, 0.1]) : shot(middle, [0, 1, 0.8], 6.5, 3.3, [0, 0.14]),
       pick: shot(bolt, [-0.04, 0.12, 1], 1.5, portrait ? 4.4 : 3.5, portrait ? [0, -0.02] : [0, 0.12]),
@@ -193,7 +193,7 @@ class Film {
     camera.setViewOffset(width, height, -lerp(a.shift[0], b.shift[0], u) * width, -lerp(a.shift[1], b.shift[1], u) * height, width, height);
   }
 
-  /** 12 mảnh bay quanh cuộn vải đứng; `out` đẩy chúng ra xa khi cuộn trang. */
+  /** Mảnh của một bộ bay quanh cuộn vải đứng; `out` đẩy chúng ra xa khi cuộn trang. */
   orbit(time, out) {
     const states = this.lifted.slice();
     const visible = this.pieces.items.map((_, i) => i).filter((i) => this.flat[i].s);
@@ -294,8 +294,8 @@ class Film {
       else this.look(shots.near, shots.wider, rule.reach);
     } else if (toThreads === 0) {
       if (toSteps < 1) this.look(rule.reach > 0.5 ? shots.wider : shots.near, shots.overview, toSteps);
-      else if (p3 < 0.5) this.look(shots.overview, shots.tile, span(p3, 0.28, 0.42));
-      else this.look(shots.tile, shots.overview, span(p3, 0.52, 0.66));
+      else if (p3 < 0.24) this.look(shots.overview, shots.block, span(p3, 0.09, 0.2));
+      else this.look(shots.block, shots.overview, span(p3, 0.26, 0.37));
     } else if (toCrew === 0) this.look(shots.overview, shots.threads, toThreads);
     else this.look(shots.threads, shots.crew, toCrew);
     const area = picking || standing && p1 < 0.6 ? 2 : toGap > 0.6 && toSteps < 0.3 ? 0.5 : 3.6;
@@ -414,24 +414,15 @@ document.documentElement.classList.add("ready");
 measure();
 
 const names = ["khe_1mm", "khe_0_99mm", "bo_do_dang"];
-const [recorded, benchmark, choices, example, ...solutions] = await Promise.all([
-  load("/static/data/recorded.json"), load("/static/data/benchmark.json"), load("/static/data/choices.json"),
+const [story, benchmark, choices, example, ...solutions] = await Promise.all([
+  load("/static/data/story.json"), load("/static/data/benchmark.json"), load("/static/data/choices.json"),
   load("/api/sample?name=vi_du_input"), ...names.map((name) => load(`/api/example-layout?name=${name}`)),
 ]);
 const reports = await Promise.all(solutions.map((solution) => load("/api/check", { input: example, solution })));
 const rules = Object.fromEntries(names.map((name, i) => [name, { solution: solutions[i], report: reports[i] }]));
 
-const solved = recorded.timed.filter((event) => event.event === "solution");
-const scanned = solved.filter((event) => event.report.step.name === "raster").at(-1), repeated = solved.at(-1);
-const tileSets = 5;  // Ô mẫu được lặp trong lượt đã ghi: bộ 1–5 nằm trong 967 mm đầu.
-const note = ({ report }) => `bộ, dùng ${vi(report.utilization_pct, 2)}% vải`;
-steps = [
-  { n: recorded.shelf.report.n, poses: recorded.shelf.poses, note: note(recorded.shelf) },
-  { n: recorded.maxrects.report.n, poses: recorded.maxrects.poses, note: note(recorded.maxrects) },
-  { n: scanned.report.n, poses: scanned.poses, note: note(scanned) },
-  { n: tileSets, poses: repeated.poses.filter((pose) => pose[1] <= tileSets), note: "bộ trong một ô mẫu" },
-  { n: repeated.report.n, poses: repeated.poses, note: note(repeated) },
-];
+// Sáu cảnh của web/record.py: sơ đồ an toàn, một khối, ghép khối, nén dải, lặp ô, sơ đồ được chọn.
+steps = story.steps.map((step, i) => ({ ...step, note: i === 1 ? "bộ trong một khối" : `bộ, dùng ${vi(step.use, 2)}% vải` }));
 $("fSets").textContent = vi(benchmark.sets);
 $("fUse").textContent = `${vi(benchmark.utilization, 2)}%`;
 $("fPass").textContent = `${vi(benchmark.passed)}/${vi(benchmark.tests.length)}`;
@@ -445,7 +436,7 @@ showVerdict(chosen, rules[chosen]);
 
 try {
   const members = [...$("members").children].map((node) => node.textContent);
-  film = new Film({ recorded, benchmark, example, rules, members });
+  film = new Film({ story, benchmark, example, rules, members });
   document.body.classList.add("has-film");
   if (chosen !== "khe_1mm") film.setRule(chosen);
   setupThreads(film, benchmark.tests);

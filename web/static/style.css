@@ -121,10 +121,11 @@ html.lenis, html.lenis body { height: auto; }
 .gap::before { content: ""; position: absolute; left: -1px; bottom: 6px; width: 2px; height: 44px; background: var(--tape); }
 .gap span { position: absolute; left: 0; bottom: 48px; transform: translateX(-50%); padding: 5px 12px; border-radius: 6px; background: var(--tape); font-weight: 700; white-space: nowrap; }
 
-#cach { height: 560vh; }
+#cach { height: 660vh; }
 #cach .steps { position: absolute; left: 5vw; top: 15vh; }
 #cach .step { position: absolute; top: 0; left: 0; width: min(560px, 90vw); display: grid; gap: 14px; opacity: 0; }
 #cach .step p { max-width: 44ch; }
+#cach .lane-name { font-weight: 500; }
 #cach .score { position: absolute; right: 5vw; top: 15vh; text-align: right; }
 #cach .score b { display: block; font: 400 clamp(68px, 12vw, 190px)/1.05 var(--display); font-variant-numeric: tabular-nums; color: var(--denim); }
 #cach .score span { font-weight: 500; font-variant-numeric: tabular-nums; }
