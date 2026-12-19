@@ -51,7 +51,7 @@ Muốn đưa trang lên mạng, xem [docs/cloud-run.md](docs/cloud-run.md). Có 
 
 #### Chạy web bằng BOLT
 
-Nút "Xếp vải, 2 phút" mặc định gọi BOLT HYBRID V1 trong repo riêng tư ITHackPackingSolver của nhóm. BOLT cần Linux x86-64 có AVX2 và ít nhất ba nhân CPU; trên Windows nó chạy trong WSL. Clone repo đó cạnh repo này rồi cài một lần:
+Nút "Xếp vải, 2 phút" mặc định gọi BOLT HYBRID V1 (bản time-guard) trong repo riêng tư ITHackPackingSolver của nhóm. BOLT cần Linux x86-64 có AVX2 và ít nhất ba nhân CPU; trên Windows nó chạy trong WSL. Clone repo đó cạnh repo này rồi cài một lần:
 
 ```powershell
 wsl --install -d Ubuntu-24.04 --no-launch
@@ -61,7 +61,7 @@ wsl --install -d Ubuntu-24.04 --no-launch
 wsl -d Ubuntu-24.04 -u root -- bash scripts/setup_bolt.sh ../ITHackPackingSolver
 ```
 
-Số liệu 1.000 test trên trang giới thiệu lấy từ lượt đo của BOLT (999 test kịp giờ, 19.217 bộ). Riêng `set_000125` quá giờ ở lượt đó nên được chạy lại ba lần trên máy của nhóm, lần nào cũng hợp lệ với 24 bộ ([kết quả](docs/bolt-set_000125-chay-lai-2026-12-19.jsonl)). Vì vậy trang ghi 1.000/1.000 và 19.241 bộ.
+Số liệu 1.000 test trên trang giới thiệu là lượt đo của bản time-guard trong repo BOLT (`results/hybrid/guard1000`): 1.000/1.000 test hợp lệ đúng hạn, 19.236 bộ, dùng trung bình 83,02% vải, lâu nhất 112,23 giây. Sau khi cập nhật repo BOLT, chạy lại lệnh cài ở trên.
 
 Muốn quay lại thuật toán ghép ô cũ:
 

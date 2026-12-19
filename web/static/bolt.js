@@ -3,7 +3,7 @@
 
 import { vi } from "./layout.js";
 
-export const LIMITS = { "2B": 113, "2A": 116, cut: 116.5, end: 120 };  // Giây, theo frozen/compare.py.
+export const LIMITS = { "2B": 108, "2A": 110, cut: 110.5, end: 120 };  // Giây, theo hybrid_v1/time_guard.py của BOLT.
 const NAMES = { "2A": "Ghép khối", "2B": "Lặp ô" };
 const FINAL_STEPS = {
   c2_blocks: "join", c2_profile_plus1: "join", trim_dp: "join",
@@ -25,7 +25,7 @@ function blockStep(n, branchA, source) {
   return source && n === source.n ? FINAL_STEPS[source.name] ?? null : null;
 }
 
-function whyBlocks(step, branchA, length, finished) {
+function whyBlocks(step, branchA, length, choice) {
   if (step === "squeeze") {
     return ["Các mảnh được rời khối, đi qua đường nối để tận dụng hốc trống của khối bên cạnh.",
       "Khi ép dải vào tấm, mảnh quanh mối nối đè lên nhau. BOLT dịch và xoay từng mảnh theo hướng giảm chồng lấn, rồi kiểm tra lại cả tấm mới nhận thêm bộ."];
@@ -39,7 +39,8 @@ function whyBlocks(step, branchA, length, finished) {
   if (step === "start") return ["Đây là sơ đồ an toàn dựng trước tiên, để luôn có kết quả hợp lệ trong lúc tìm cách xếp tốt hơn."];
   if (step === "disks") return ["Đĩa ở hàng trên nằm vào chỗ trũng giữa hai đĩa hàng dưới, nên các hàng sát nhau hơn."];
   return ["Nhánh 2A dựng khối chứa một hoặc vài bộ, ghép khối dọc tấm rồi nén cả dải.",
-    finished ? "Số đo của lượt này không cho biết bộ mới đến từ bước nào." : "BOLT chỉ cho biết bước nào tạo ra bộ mới sau khi nhánh 2A chạy xong."];
+    choice?.stopped ? `Nhánh này bị dừng ở giây ${LIMITS["2A"]} để kịp hạn nên chưa ghi lại bộ mới đến từ bước nào.`
+      : choice ? "Số đo của lượt này không cho biết bộ mới đến từ bước nào." : "BOLT chỉ cho biết bước nào tạo ra bộ mới sau khi nhánh 2A chạy xong."];
 }
 
 const BLOCK_TITLES = { start: "Sơ đồ an toàn", join: "Ghép khối", squeeze: "Nén dải", disks: "Xếp đĩa so le" };
@@ -73,12 +74,13 @@ function startEntry({ t, cores, pieces, vertices }, ceiling) {
 }
 
 function choiceEntries({ t, report, choice }, best) {
-  const { a, b, winner, cut } = choice, { n } = report;
+  const { a, b, winner, cut, stopped } = choice, { n } = report;
   const count = (sets) => (sets == null ? "chưa có sơ đồ đạt" : `${sets} bộ`);
   const why = ["Cả hai sơ đồ đều được kiểm tra: đủ mảnh từng bộ, nằm trong tấm, khe giữa mọi cặp mảnh từ 1,0001 mm. Sai một chỗ là loại cả sơ đồ."];
   if (a != null && a === b) why.push("Hai nhánh bằng số bộ nên BOLT ưu tiên nhánh 2A.");
   else why.push(`BOLT lấy sơ đồ nhiều bộ hơn, ở đây là ${NAMES[winner].toLowerCase()}.`);
   if (cut) why.push(`Nhánh 2B chưa xong ở giây ${vi(LIMITS.cut, 1)} nên bị ngắt, chừa thời gian kiểm tra và ghi kết quả.`);
+  if (stopped) why.push(`Nhánh 2A hết giờ tìm ở giây ${LIMITS["2A"]}, BOLT dùng sơ đồ tốt nhất mà nhánh này đã lưu.`);
   if (best > n) why.push(`Có lúc xuất hiện sơ đồ ${best} bộ qua checker của web nhưng không được BOLT chọn.`);
   return { t, branch: winner, text: `Chọn nhánh ${winner}: ghép khối ${count(a)}, lặp ô ${count(b)}`, why };
 }
@@ -125,7 +127,7 @@ export function journal(events, { length, ceiling, stopped = false }) {
       if (branch === "2A") {
         const step = blockStep(report.n, branchA, source);
         title = BLOCK_TITLES[step] ?? "Nhánh ghép khối";
-        why = whyBlocks(step, branchA, length, Boolean(done));
+        why = whyBlocks(step, branchA, length, done?.choice);
       } else if (fits && report.n === goal) {
         title = "Nén dải";
         why = ["Dải thừa một bộ chỉ vượt mép rất ít. BOLT chia dải thành nhiều vùng, dịch và xoay mảnh trong từng vùng cho tới khi cả dải vừa tấm."];

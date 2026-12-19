@@ -100,7 +100,7 @@ def main():
         home = Path(folder)
         (home / "input.json").write_bytes(problem)
         # compare.py in mọi thứ vào stdout; chuyển sang stderr để stdout chỉ có sự kiện.
-        solver = subprocess.Popen([sys.executable, "-B", ENTRY, "--input", str(home / "input.json"), "--output", str(home / "output.json")],
+        solver = subprocess.Popen([sys.executable, "-B", ENTRY, "--input", str(home / "input.json"), "--output", str(home / "output.json"), "--variant", "time-guard"],
                                   stdin=subprocess.DEVNULL, stdout=sys.stderr, env={**os.environ, "TMPDIR": folder, "TILE_DEBUG": "1"})
         done = threading.Event()
         watcher = threading.Thread(target=stop_when_abandoned, args=(solver, done), daemon=True)
@@ -151,7 +151,7 @@ def main():
         details = (read_json(home / "output.metrics.json") or {}).get("details", {})
         emit(final=final, choice={
             "a": details["u_n"] if details.get("u_ok") else None, "b": details["tile_n"] if details.get("tile_ok") else None,
-            "winner": "2B" if details.get("winner") == "tile" else "2A", "cut": details.get("tile_rc") == "cut",
+            "winner": "2B" if details.get("winner") == "tile" else "2A", "cut": details.get("tile_rc") == "cut", "stopped": details.get("u_status") == "TIMEOUT",
             "source": None if any(details.get(key, {}).get("adopted") for key in ("tail", "extension")) else details.get("source")})
     return 0
 

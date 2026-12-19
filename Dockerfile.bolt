@@ -7,8 +7,9 @@ RUN mkdir -p /opt/bolt/repo/experiments \
     && mv /tmp/bolt/hybrid_v1 /opt/bolt/repo/experiments/ \
     && python -m venv /opt/bolt/venv \
     && /opt/bolt/venv/bin/pip install --no-cache-dir -r /tmp/bolt/requirements.lock.txt threadpoolctl==3.6.0 \
+    && /opt/bolt/venv/bin/python /opt/bolt/repo/experiments/hybrid_v1/run.py --verify-only --variant time-guard \
     && /opt/bolt/venv/bin/python /opt/bolt/repo/experiments/hybrid_v1/run.py --prepare-runtime \
-    && chmod -R a+rX /opt/bolt && touch /opt/bolt/ready && rm -rf /tmp/bolt
+    && chmod -R a+rX /opt/bolt && touch /opt/bolt/ready-time-guard && rm -rf /tmp/bolt
 WORKDIR /app
 COPY web web
 COPY algorithms algorithms

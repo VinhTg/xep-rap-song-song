@@ -1,4 +1,4 @@
-"""Gọi BOLT HYBRID V1 từ web. BOLT chỉ chạy trên Linux, nên trên Windows nó nằm trong WSL.
+"""Gọi BOLT HYBRID V1 time-guard từ web. BOLT chỉ chạy trên Linux, nên trên Windows nó nằm trong WSL.
 
 Cài bằng scripts/setup_bolt.sh. Mã BOLT ở repo riêng tư của nhóm, không chép vào repo này.
 """
@@ -11,8 +11,9 @@ from pathlib import Path
 
 DISTRO = "Ubuntu-24.04"
 PYTHON = "/opt/bolt/venv/bin/python"  # Cùng đường dẫn trong scripts/setup_bolt.sh.
+READY = "/opt/bolt/ready-time-guard"  # Bản cài cũ chưa có time-guard nên không tính là sẵn sàng.
 RUNNER = Path(__file__).resolve().with_name("bolt_linux.py")
-MISSING = ("Chưa cài BOLT. Cài theo mục \"Chạy web bằng BOLT\" trong README, "
+MISSING = ("Chưa cài BOLT bản mới nhất. Cài theo mục \"Chạy web bằng BOLT\" trong README, "
            "hoặc mở web bằng thuật toán cũ: python web/server.py --solver cu")
 
 
@@ -22,7 +23,7 @@ def command(*args):
 
 def ready():
     try:
-        return subprocess.run(command("test", "-f", "/opt/bolt/ready"), capture_output=True, timeout=60).returncode == 0
+        return subprocess.run(command("test", "-f", READY), capture_output=True, timeout=60).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
 
