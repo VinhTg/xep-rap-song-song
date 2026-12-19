@@ -171,7 +171,8 @@ html.lenis, html.lenis body { height: auto; }
 .choice:nth-of-type(3) { right: calc(6vw + clamp(180px, 17vw, 250px)); top: 46vh; --d: .16s; }
 .choice:nth-of-type(4) { right: 4vw; top: 37vh; --d: .08s; }
 .leaving .film { transition: transform .7s cubic-bezier(.6, 0, .8, .3), opacity .6s ease-in .1s; transform: scale(2.4); opacity: 0; }
-.leaving .beat, .leaving .nav, .leaving .back { transition: opacity .35s; opacity: 0; }
+.diving .tag { transition: transform .9s var(--out); }
+.leaving .beat, .leaving .nav, .leaving .back, .diving .beat, .diving .nav, .diving .back { transition: opacity .35s; opacity: 0; }
 
 /* ---------------------------------------------------------------- trang demo */
 

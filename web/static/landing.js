@@ -6,6 +6,7 @@ import { pieceIcon, pieceTypes, posesFromRecord, posesFromSolution, vi } from ".
 const $ = (id) => document.getElementById(id);
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const sections = ["trai", "khe", "cach", "soi", "nhom", "chon"];
+const DIVE = 1150;  // Số mili giây máy quay bay tới sợi chỉ được bấm.
 const STANDING = 620;  // Số mm vải buông ra khi cuộn vải còn đứng.
 
 const load = async (path, body) => {
@@ -162,7 +163,7 @@ class Film {
     const portrait = camera.aspect < 0.85;
     const stacked = camera.aspect <= 1.2;  // Cùng ngưỡng với style.css: chữ ở trên, cuộn vải ở dưới.
     const slope = 2 * Math.tan((camera.fov * Math.PI) / 360);
-    const shot = (target, dir, wide, tall, shift = [0, 0]) => {
+    const shot = this.shot = (target, dir, wide, tall, shift = [0, 0]) => {
       const distance = Math.max(tall / slope, wide / (slope * camera.aspect));
       return { target, shift, position: target.clone().addScaledVector(new THREE.Vector3(...dir).normalize(), distance) };
     };
@@ -187,10 +188,20 @@ class Film {
   look(a, b, t) {
     const { camera, renderer } = this.stage;
     const u = ease(clamp(t));
-    camera.position.lerpVectors(a.position, b.position, u);
-    camera.lookAt(new THREE.Vector3().lerpVectors(a.target, b.target, u));
+    const view = this.view = {
+      position: new THREE.Vector3().lerpVectors(a.position, b.position, u), target: new THREE.Vector3().lerpVectors(a.target, b.target, u),
+      shift: [lerp(a.shift[0], b.shift[0], u), lerp(a.shift[1], b.shift[1], u)],
+    };
+    camera.position.copy(view.position);
+    camera.lookAt(view.target);
     const { clientWidth: width, clientHeight: height } = renderer.domElement;
-    camera.setViewOffset(width, height, -lerp(a.shift[0], b.shift[0], u) * width, -lerp(a.shift[1], b.shift[1], u) * height, width, height);
+    camera.setViewOffset(width, height, -view.shift[0] * width, -view.shift[1] * height, width, height);
+  }
+
+  /** Bay từ khung hình đang thấy tới sợi chỉ `index`, đặt phần ngọn của nó giữa màn hình. */
+  diveTo(index) {
+    const top = this.stage.world(...this.threads.point(index, 0.8));
+    this.dive = { start: performance.now(), from: this.view, to: this.shot(top, [0.04, 0.16, 1], 0.3, 0.42) };
   }
 
   /** Mảnh của một bộ bay quanh cuộn vải đứng; `out` đẩy chúng ra xa khi cuộn trang. */
@@ -285,7 +296,8 @@ class Film {
     rule.reach = still ? reach : lerp(rule.reach, reach, 0.07);
 
     // Máy quay và vùng đổ bóng
-    if (picking) this.look(shots.pick, shots.pick, 1);
+    if (this.dive) this.look(this.dive.from, this.dive.to, span(performance.now() - this.dive.start, 0, DIVE));
+    else if (picking) this.look(shots.pick, shots.pick, 1);
     else if (standing) {
       if (p1 < 0.45) this.look(shots.hero, shots.burst, span(p1, 0, 0.4));
       else this.look(shots.burst, shots.spread, span(p1, 0.45, 0.95));
@@ -345,7 +357,13 @@ function openDemo(name) {
   document.body.classList.add("leaving");
   setTimeout(() => { location.href = `/demo?set=${name}`; }, still ? 0 : 620);
 }
-addEventListener("pageshow", () => document.body.classList.remove("leaving"));
+// Quay lại bằng nút Back: trình duyệt có thể giữ nguyên trang lúc đang bay vào sợi chỉ.
+addEventListener("pageshow", () => {
+  document.body.classList.remove("leaving", "diving");
+  if (film) film.dive = null;
+  $("probe").dispatchEvent(new PointerEvent("pointerleave"));  // Bỏ chọn sợi và nhãn của nó.
+  lenis?.start();
+});
 
 function showVerdict(name, { report }) {
   const note = report.valid ? "bộ được tính" : `bộ được tính. ${report.error.replace(/(\d)\.(\d)/g, "$1,$2")}`;
@@ -359,7 +377,7 @@ function setupThreads(film, tests) {
   const name = (index) => `set_${String(index).padStart(6, "0")}`;
   let focused = -1;
   const focus = (index) => {
-    if (index === focused) return;
+    if (index === focused || film.dive) return;
     focused = index;
     film.threads.focus(index);
     $("tag").hidden = index < 0;
@@ -367,16 +385,28 @@ function setupThreads(film, tests) {
   $("probe").addEventListener("pointermove", (event) => {
     const index = film.threadAt(event);
     focus(index);
-    if (index < 0) return;
-    const [sets, use, ceiling] = tests[index];
-    $("tag").textContent = `${name(index)}: ${sets} bộ, dùng ${vi(use, 2)}% vải, trần ${ceiling} bộ`;
+    if (index < 0 || film.dive) return;
+    describe(index);
     const left = Math.min(event.clientX + 16, innerWidth - $("tag").offsetWidth - 12);
     $("tag").style.transform = `translate(${left}px, ${event.clientY - 48}px)`;
   });
+  const describe = (index) => {
+    const [sets, use, ceiling] = tests[index];
+    $("tag").textContent = `${name(index)}: ${sets} bộ, dùng ${vi(use, 2)}% vải, trần ${ceiling} bộ`;
+  };
   $("probe").addEventListener("pointerleave", () => focus(-1));
   $("probe").addEventListener("click", (event) => {
     const index = film.threadAt(event);
-    if (index >= 0) openDemo(name(index));
+    if (index < 0 || film.dive) return;
+    if (still) return openDemo(name(index));
+    focus(index);
+    describe(index);
+    const tag = $("tag");
+    tag.style.transform = `translate(${(innerWidth - tag.offsetWidth) / 2}px, ${innerHeight * 0.72}px)`;
+    document.body.classList.add("diving");
+    lenis?.stop();
+    film.diveTo(index);
+    setTimeout(() => openDemo(name(index)), DIVE);
   });
 }
 

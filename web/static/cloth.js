@@ -7,6 +7,7 @@ import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
 const INK = "#141C3A", TAPE = "#F5C53D", CHALK = "#F08A7B", DENIM = "#3D57B0";
 const THICKNESS = 9;  // Dày hơn vải thật để nhìn rõ cạnh mảnh.
 const REST = 2;
+const FOCUS_GIRTH = 4;  // Sợi đang chọn dày gấp bốn.
 const CORE = 105;  // Bán kính lõi cuộn vải.
 export const TOP = REST + THICKNESS;
 
@@ -566,12 +567,19 @@ export class Threads {
     this.mesh = new THREE.InstancedMesh(geometry, material, count);
     this.mesh.frustumCulled = false;
     this.step = stage.length / count;
-    this.count = count;
+    Object.assign(this, { count, values, unit, width: stage.width });
     this.stand = (i, girth) => this.mesh.setMatrixAt(i, new THREE.Matrix4()
       .makeScale(girth, girth, values[i] * unit).setPosition((i + 0.5) * this.step, stage.width + 16, 0));
     for (let i = 0; i < count; i++) this.stand(i, 1);
     this.focus(-1);
     stage.table.add(this.mesh);
+  }
+
+  /** Tọa độ (mm) trên sợi đang được làm dày, ở `part` chiều cao, tính cả độ cong trong shader ở trên. */
+  point(index, part) {
+    const bend = part * part * FOCUS_GIRTH;
+    return [(index + 0.5) * this.step + bend * Math.sin(index * 12.9) * 16, this.width + 16 + bend * Math.cos(index * 7.7) * 40,
+      Math.max(120, this.values[index] * this.unit * part)];
   }
 
   /** Tô vàng và làm dày một sợi; -1 để bỏ. */
@@ -581,7 +589,7 @@ export class Threads {
     for (let i = 0; i < this.count; i++) this.mesh.setColorAt(i, i === index ? tape : tones[(i * 7 + (i >> 3)) % 4]);
     this.mesh.instanceColor.needsUpdate = true;
     if (this.focused >= 0) this.stand(this.focused, 1);
-    if (index >= 0) this.stand(index, 4);
+    if (index >= 0) this.stand(index, FOCUS_GIRTH);
     this.focused = index;
     this.mesh.instanceMatrix.needsUpdate = true;
   }
