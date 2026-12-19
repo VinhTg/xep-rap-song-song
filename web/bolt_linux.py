@@ -15,8 +15,8 @@ import psutil
 
 ENTRY = "/opt/bolt/repo/experiments/hybrid_v1/run.py"
 # Tệp kết quả tạm trong thư mục làm việc của BOLT (xem frozen/compare.py) và nhánh đã ghi ra nó.
-SNAPSHOTS = {"tile.json": "bolt_tiles", "H_base/g2.json": "bolt_blocks", "H_base/H_base.json": "bolt_blocks",
-             "H_ext.json": "bolt_blocks"}
+SNAPSHOTS = {"tile.json": "2B", "H_base/g2.json": "2A", "H_base/H_base.json": "2A", "H_ext.json": "2A"}
+METRICS = ("H_base/g2.metrics.json", "H_base/H_base.metrics.json")  # 2A ghi một trong hai khi chạy xong.
 
 
 def emit(**event):
@@ -36,6 +36,29 @@ def pick_cores():
         cores.setdefault(key, cpu)
     if len(cores) >= 3:
         os.sched_setaffinity(0, sorted(cores.values())[:3])
+
+
+def share_cores(problem):
+    """Cách frozen/compare.py chia ba lõi cho hai nhánh."""
+    pieces = sum(piece["quantity"] for piece in problem["pieces"])
+    vertices = sum(len(piece.get("vertices", [])) * piece["quantity"] for piece in problem["pieces"])
+    blocks = 2 if vertices > 1800 or pieces <= 8 else 1
+    return {"cores": {"2A": blocks, "2B": 3 - blocks}, "pieces": pieces, "vertices": vertices}
+
+
+def summarize_blocks(metrics):
+    """Phần số đo của nhánh 2A mà nhật ký dùng."""
+    log = metrics.get("log", {})
+    opening, squeeze = log.get("world2") or {}, log.get("m790") or {}
+    after = metrics.get("excess_n1_after_c2r1")
+    trial = None
+    if after is not None:  # Có dải n + 1 bộ để thử.
+        trial = {"target": metrics["n_after_c2r1"] + 1, "before": opening.get("excess", after), "after": after,
+                 "opened": bool(opening.get("entered")), "squeezed": bool(squeeze.get("activated")),
+                 "adopted": bool(squeeze.get("adopted"))}
+    return {"n": metrics.get("n_final"), "source": metrics.get("source"), "baseline": log.get("baseline", {}).get("n"),
+            "afterJoin": metrics.get("n_after_c2r1"), "trial": trial,
+            "blocks": [{"k": block["k"], "length": block["length"]} for block in log.get("blocks", [])]}
 
 
 def stop_when_abandoned(solver, done):
@@ -72,14 +95,28 @@ def main():
         done = threading.Event()
         threading.Thread(target=stop_when_abandoned, args=(solver, done), daemon=True).start()
 
-        seen, position = {}, 0
+        seen, position, started = {}, 0, False
         while True:
             try:
-                solver.wait(0.5)
+                solver.wait(0.25)
             except subprocess.TimeoutExpired:
                 pass
             for work in home.glob("bolt-hybrid-*"):
-                for name, step in SNAPSHOTS.items():
+                # Nhật ký nhánh ô đọc trước bố trí, vì BOLT ghi lý do rồi mới ghi kết quả.
+                try:
+                    with (work / "out/tile.log").open("rb") as source:
+                        source.seek(position)
+                        chunk = source.read()
+                except OSError:
+                    continue
+                if not started:  # compare.py tạo tệp này đúng lúc khởi động hai nhánh.
+                    started = True
+                    emit(start=share_cores(json.loads(problem)))
+                complete = chunk.rfind(b"\n") + 1
+                position += complete
+                for line in chunk[:complete].decode("utf-8", "replace").splitlines():
+                    emit(log=line)
+                for name, branch in SNAPSHOTS.items():
                     path = work / name
                     try:
                         stamp = path.stat().st_mtime_ns
@@ -88,26 +125,22 @@ def main():
                     if seen.get(name) == stamp or (solution := read_json(path)) is None:
                         continue
                     seen[name] = stamp
-                    emit(solution=solution, step=step)
-                try:
-                    with (work / "out/tile.log").open("rb") as source:
-                        source.seek(position)
-                        chunk = source.read()
-                except OSError:
-                    continue
-                complete = chunk.rfind(b"\n") + 1
-                position += complete
-                for line in chunk[:complete].decode("utf-8", "replace").splitlines():
-                    emit(log=line)
+                    emit(solution=solution, branch=branch)
+                for name in METRICS:
+                    if name not in seen and (metrics := read_json(work / name)) is not None:
+                        seen[name] = True
+                        emit(branch_a=summarize_blocks(metrics))
             if solver.poll() is not None:
                 break
         done.set()
         if solver.returncode:
             return solver.returncode
         final = read_json(home / "output.json")
-        metrics = read_json(home / "output.metrics.json") or {}
-        winner = "bolt_tiles" if metrics.get("details", {}).get("winner") == "tile" else "bolt_blocks"
-        emit(final=final, step=winner, seconds=metrics.get("wall_s"))
+        details = (read_json(home / "output.metrics.json") or {}).get("details", {})
+        emit(final=final, choice={
+            "a": details["u_n"] if details.get("u_ok") else None, "b": details["tile_n"] if details.get("tile_ok") else None,
+            "winner": "2B" if details.get("winner") == "tile" else "2A", "cut": details.get("tile_rc") == "cut",
+            "source": None if any(details.get(key, {}).get("adopted") for key in ("tail", "extension")) else details.get("source")})
     return 0
 
 

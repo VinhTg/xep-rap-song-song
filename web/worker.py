@@ -62,14 +62,23 @@ def solve_bolt(problem, improved):
     """Chạy BOLT và chấm lại từng bố trí bằng checker của web."""
     import bolt
 
+    best = {}
     for event in bolt.solve(problem):
         if "log" in event:
             emit("log", line=event["log"])
-            continue
-        solution = event.get("final") or event["solution"]
-        result = solution, {**validate_layout(problem, solution), "step": {"name": event["step"]}}
-        improved(result)
-    return result
+        elif "start" in event:
+            emit("start", **event["start"])
+        elif "branch_a" in event:
+            emit("branch_a", **event["branch_a"])
+        else:
+            final = "final" in event
+            solution, branch = event["final" if final else "solution"], event["choice"]["winner"] if final else event["branch"]
+            report = {**validate_layout(problem, solution), "step": {"name": "bolt", "branch": branch}}
+            if report["valid"] and report["n"] > best.get(branch, 0):
+                best[branch] = report["n"]
+                emit("branch", branch=branch, n=report["n"])
+            improved((solution, report))
+    return (solution, report), event["choice"]
 
 
 def named(step, result):
@@ -81,7 +90,7 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     problem = json.loads(sys.stdin.buffer.read())
     mode = sys.argv[1]
-    best = -1
+    best, extra = -1, {}
 
     def improved(candidate):
         nonlocal best
@@ -91,7 +100,8 @@ def main():
             emit("solution", solution=solution, report=report)
 
     if mode == "bolt":
-        result = solve_bolt(problem, improved)
+        result, choice = solve_bolt(problem, improved)
+        extra = {"choice": choice}
     elif mode == "timed":
         result = solve_timed_with_log(problem, improved)
     else:
@@ -102,7 +112,7 @@ def main():
             improved(result)
             result = max(result, named("maxrects", solve_maxrects(problem)), key=lambda candidate: candidate[1]["n"])
     improved(result)
-    emit("done", solution=result[0], report=result[1], seconds=round(perf_counter() - STARTED, 3))
+    emit("done", solution=result[0], report=result[1], seconds=round(perf_counter() - STARTED, 3), **extra)
 
 
 if __name__ == "__main__":

@@ -32,7 +32,7 @@ def linux_path(path):
 
 
 def solve(problem):
-    """Trả lần lượt {"log": dòng}, {"solution", "step"} và cuối cùng là {"final", "step"}."""
+    """Trả các sự kiện của bolt_linux.py: start, log, solution kèm branch, branch_a và cuối cùng là final kèm choice."""
     process = subprocess.Popen(command(PYTHON, linux_path(RUNNER)), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                start_new_session=os.name != "nt")
     # stdin để mở suốt lượt chạy: web bị dừng thì stdin đóng, và phía Linux tự dọn mọi tiến trình con.

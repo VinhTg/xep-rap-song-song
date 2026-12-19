@@ -33,13 +33,13 @@
     <h1 class="sr">Xếp khít: bài toán xếp rập cắt vải</h1>
     <div class="pin">
       <div class="intro" id="intro">
-        <p class="enter">Một tấm vải, hàng trăm mảnh rập. Xếp càng khít, cắt được càng nhiều bộ quần áo.</p>
+        <p class="enter">BOLT xếp nhiều bộ quần áo nhất lên một tấm vải, trong 120 giây.</p>
         <div class="row enter" style="--i: 1">
           <a class="pill tape" href="/demo">Xếp thử một tấm</a>
           <a class="pill ghost" href="#khe">Xem luật xếp</a>
         </div>
       </div>
-      <p class="size" id="size"><span class="enter" style="--i: 2; display: block">Vải 6.000 × 1.500 mm. Mỗi bộ thêm được là bớt đi một phần vải bỏ.</span></p>
+      <p class="size" id="size"><span class="enter" style="--i: 2; display: block">Chỗ trống cộng lại có khi đủ cả một bộ, nhưng nằm rải rác nên không cắt được. Muốn thêm bộ, phải dồn cả tấm.</span></p>
       <p class="set" id="setText">Đây là 12 mảnh của bộ rập set_000000. Chỉ bộ đủ cả 12 mới được tính, nên mảnh lẻ xếp vào chỗ trống không thêm điểm nào.</p>
     </div>
   </section>
@@ -48,7 +48,7 @@
     <div class="pin">
       <div class="text" id="kheText">
         <h2>Hở đúng 1 mm</h2>
-        <p>Mọi cặp mảnh phải cách nhau ít nhất 1 mm để lưỡi cắt đi qua. Hụt một phần trăm milimét là cả tấm vải về 0.</p>
+        <p>Mọi cặp mảnh phải cách nhau ít nhất 1 mm để lưỡi cắt đi qua. Hụt một phần trăm milimét là cả tấm vải về 0, nên BOLT chỉ nhận sơ đồ có khe từ 1,0001&nbsp;mm.</p>
       </div>
       <fieldset class="lab" id="lab" style="border: 0">
         <legend class="sr">Thử luật xếp trên hai bộ mẫu</legend>
@@ -85,7 +85,7 @@
           <div><dt>vải được dùng, trung bình</dt><dd id="fUse">82,96%</dd></div>
           <div><dt>test hợp lệ trong 120 giây</dt><dd id="fPass">999/1.000</dd></div>
         </dl>
-        <p class="source">Mỗi sợi là một test của ban tổ chức, cao theo phần vải dùng được. Kết quả của BOLT HYBRID V1, chạy bằng 3 CPU; một test quá giờ nên tính 0 bộ. Chọn một sợi để mở test đó.</p>
+        <p class="source">Mỗi sợi là một test của ban tổ chức, cao theo phần vải dùng được. Kết quả của BOLT HYBRID V1, chạy bằng 3 CPU; một test quá giờ nên tính 0 bộ. Trên cả 5.010 ca nhóm đã đo, BOLT xếp 108.533 bộ, dùng trung bình 72,45% vải. Chọn một sợi để mở test đó.</p>
       </div>
     </div>
   </section>

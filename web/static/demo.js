@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "./vendor/OrbitControls.js";
+import { LIMITS, isBolt, journal, race } from "./bolt.js";
 import { Cloth, Lines, Pieces, Stage, Tape, TOP, clamp, ease, hidden } from "./cloth.js";
 import {
   degrees, measureGap, pieceIcon, pieceTypes, placedOutline, posesFromRecord, posesFromSolution, siteFormat, solutionFromPoses, vi,
@@ -7,6 +8,8 @@ import {
 
 const $ = (id) => document.getElementById(id);
 const MODE_NAMES = { timed: "BOLT", fast: "Xếp nhanh", recorded: "BOLT, đã ghi", checked: "Chấm tệp", preview: "Minh họa" };
+/** Lượt đã ghi có thể là của thuật toán cũ, nên tên lấy theo chính sự kiện trong đó. */
+const modeName = (run) => (run.mode === "recorded" && !isBolt(run.events) ? "Ghép ô (bản cũ), đã ghi" : MODE_NAMES[run.mode]);
 const PRACTICE_GROUPS = {
   luoi_tron: "Hình tròn xếp dày", tron_khe_1mm: "Hình tròn lớn sát khe 1 mm", tron_trong_rap_L: "Hình tròn trong hõm",
   rang_long: "Đa giác lồng nhau", xoay_cheo: "Dải dài cần xoay", rap_trai_phai: "Cặp rập trái và phải",
@@ -335,7 +338,7 @@ function measured() {
   const match = /^set_(\d{6})$/.exec(state.name);
   if (!match || !benchmark) return null;
   const [sets, use] = benchmark.tests[Number(match[1])];
-  return { sets, use, label: "đo 18/12" };
+  return { sets, use, label: "lượt đo BOLT" };
 }
 
 function renderNumbers(report, seconds, { live = false, limit = "" } = {}) {
@@ -369,6 +372,7 @@ function renderRun() {
     $("gauge").hidden = !run?.used;
     if (run?.used) renderGauge(run.goal, run.used, run.input.L);
     renderLog(run?.log ?? []);
+    renderRace(run?.events ?? []);
     renderReason(run?.marks.at(-1)?.reason);
   }
   if (ready && run.marks.length > 1) renderMarks();
@@ -380,7 +384,7 @@ function renderRun() {
     open.addEventListener("click", () => openRun(item));
     const first = element("td");
     first.append(open);
-    row.append(first, ...[item.name, MODE_NAMES[item.mode] + (item.stopped ? ", dừng sớm" : ""), item.report.n,
+    row.append(first, ...[item.name, modeName(item) + (item.stopped ? ", dừng sớm" : ""), item.report.n,
       `${vi(item.report.utilization_pct, 2)}%`, item.seconds == null ? "–" : `${vi(item.seconds, 1)} s`,
       item.report.valid ? "✓ Hợp lệ" : "✕ Sai luật"].map((value) => element("td", value)));
     return row;
@@ -433,8 +437,6 @@ function explain(line, length) {
 
 /** Cách tìm ra bố trí, theo `report.step` do bộ giải ghi lại. */
 const STEPS = {
-  bolt_blocks: () => ["Ghép khối", "xếp chặt vài bộ thành khối, ghép các khối rồi nén cả dải cho vừa tấm vải"],
-  bolt_tiles: () => ["Lặp ô", "xếp chặt một ô mẫu rồi lặp dọc tấm vải, ô sau trượt sát vào ô trước"],
   shelf: () => ["Xếp theo hàng", "coi mỗi mảnh là một hình chữ nhật rồi xếp thành hàng"],
   maxrects: () => ["MaxRects", "chọn ô chữ nhật trống vừa nhất cho từng mảnh"],
   hybrid: () => ["NFP kết hợp MaxRects", "áp mảnh theo đường biên thật rồi lấp các vùng trống"],
@@ -480,17 +482,51 @@ function renderReason(reason) {
 
 function renderLog(entries) {
   const list = entries.length ? entries : [{ t: null, text: "Các mốc của lượt xếp sẽ hiện ở đây." }];
-  $("log").replaceChildren(...list.map(({ t, text, gain, how }) => {
+  // Nhật ký được vẽ lại sau mỗi sự kiện: giữ các mục người xem đang mở và chỗ họ đang đọc.
+  const log = $("log"), opened = new Set([...log.querySelectorAll("details[open]")].map((node) => node.dataset.key));
+  const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 8, top = log.scrollTop;
+  log.replaceChildren(...list.map(({ t, text, gain, how, why, branch }, i) => {
     const item = element("li", undefined, gain ? { class: "gain" } : {});
-    item.append(element("time", t == null ? "" : `${vi(t, 1)} s`), element("span", text));
+    item.append(element("time", t == null ? "" : `${vi(t, 1)} s`));
+    const line = element("span", text);
+    if (branch) line.prepend(element("b", branch, { class: "branch", "data-branch": branch }));
+    if (why) {
+      const more = element("details", undefined, { "data-key": `${i}|${t}` }), head = element("summary");
+      head.append(line);
+      more.append(head, ...why.map((sentence) => element("p", sentence)));
+      more.open = opened.has(more.dataset.key);
+      item.append(more);
+    } else item.append(line);
     if (how) item.append(element("small", how));
     return item;
   }));
-  $("log").scrollTop = $("log").scrollHeight;
+  log.scrollTop = atEnd ? log.scrollHeight : top;
+}
+
+/** Hai hàng 2A và 2B trên trục 120 giây, mỗi chấm là một lần nhánh đó tự tăng số bộ. */
+function renderRace(events) {
+  $("race").hidden = !isBolt(events);
+  if (!isBolt(events)) return;
+  const { lanes, winner } = race(events);
+  const at = (t) => `${clamp(t / LIMITS.end) * 100}%`;
+  for (const [branch, points] of Object.entries(lanes)) {
+    const lane = $(`lane${branch}`);
+    lane.style.setProperty("--limit", at(LIMITS[branch]));
+    lane.replaceChildren(...points.map(({ t, n }, i) => {
+      const dot = element("span", n, { title: `${n} bộ ở giây ${vi(t, 1)}` });
+      dot.style.left = at(t);
+      // Hai mốc sát nhau thì chỉ giữ chữ của mốc sau, vốn nhiều bộ hơn.
+      dot.classList.toggle("crowded", i < points.length - 1 && points[i + 1].t - t < 5);
+      return dot;
+    }));
+    const best = points.at(-1)?.n;
+    $(`best${branch}`).textContent = `${best ? `${best} bộ` : "chưa có"}${winner === branch ? ", được chọn" : ""}`;
+    lane.parentElement.classList.toggle("won", winner === branch);
+  }
 }
 
 function renderGauge(goal, used, length) {
-  // Thước chỉ hiện đoạn ±2% quanh mép vải: bộ giải chỉ nén khi dãy dài hơn tấm vải không quá 2%.
+  // Thước chỉ hiện đoạn ±2% quanh mép vải: nhánh lặp ô (2B của BOLT) chỉ nén khi dãy dài hơn tấm vải không quá 2%.
   const over = used - length, reach = clamp(over / (length * 0.02), -1, 1) * 50;
   $("gauge").hidden = false;
   $("gaugeText").textContent = over > 0
@@ -502,10 +538,12 @@ function renderGauge(goal, used, length) {
 
 /** Gom các sự kiện của một lượt thành một run; dùng chung cho lượt đang chạy và lượt đã ghi. */
 function newRun(mode) {
-  return { name: state.name, input: state.input, practice: state.practice, types: state.types, mode, marks: [], log: [], poses: [], report: null, seconds: null };
+  return { name: state.name, input: state.input, practice: state.practice, types: state.types, mode, events: [], marks: [], log: [], poses: [], report: null, seconds: null };
 }
 
 function applyEvent(run, event, poses) {
+  run.events.push(event);
+  if (isBolt(run.events)) return applyBolt(run, event, poses);
   if (event.event === "log") {
     const note = explain(event.line, run.input.L);
     if (!note) return null;
@@ -521,6 +559,20 @@ function applyEvent(run, event, poses) {
     Object.assign(run, { poses, report: event.report, solution: event.solution });
   }
   return null;
+}
+
+/** Lượt BOLT: viết lại cả nhật ký mỗi lần, vì số đo của nhánh 2A chỉ tới khi nhánh đó chạy xong. */
+function applyBolt(run, event, poses) {
+  if (event.event === "solution") {
+    run.marks.push({ t: event.t, poses, report: event.report, solution: event.solution, branch: event.report.step.branch });
+    Object.assign(run, { poses, report: event.report, solution: event.solution });
+  }
+  run.log = journal(run.events, { length: run.input.L, ceiling: state.summary.ceiling, stopped: run.stopped && run.seconds });
+  run.log.filter((entry) => entry.gain).forEach((entry, i) => { run.marks[i].reason = { gain: `${entry.text}.`, how: entry.why[0] }; });
+  const note = event.event === "log" ? explain(event.line, run.input.L) : null;
+  run.goal = note?.goal ?? run.goal;
+  run.used = note?.used ?? run.used;
+  return note;
 }
 
 /* ------------------------------------------------------------------ chạy bộ giải */
@@ -552,6 +604,7 @@ function follow(job) {
   renderNumbers(null, 0);
   renderReason(null);
   renderLog([]);
+  renderRace([]);
   table?.empty();
 
   const finish = (message) => {
@@ -561,7 +614,7 @@ function follow(job) {
     setLive(null);
     showError("solveError", message);
     if (run.report) {
-      run.log.push({ t: run.seconds, text: reasonToStop(run, state.summary.ceiling) });
+      if (!isBolt(run.events)) run.log.push({ t: run.seconds, text: reasonToStop(run, state.summary.ceiling) });
       return addRun(run);
     }
     renderRun();
@@ -573,11 +626,13 @@ function follow(job) {
     if (event.event === "done") {
       Object.assign(run, { solution: event.solution, report: event.report, seconds: event.seconds });
       run.poses = posesFromSolution(run.types, event.solution);
+      if (isBolt(run.events)) applyEvent(run, event);
       return finish();
     }
     if (event.event === "stopped") {
       run.stopped = true;
       run.seconds = (performance.now() - began) / 1000;
+      if (isBolt(run.events)) applyEvent(run, event);
       return finish(event.cancelled ? undefined : event.message);
     }
     const poses = event.solution && posesFromSolution(run.types, event.solution);
@@ -589,6 +644,7 @@ function follow(job) {
       renderReason(run.marks.at(-1).reason);
     }
     renderLog(run.log);
+    renderRace(run.events);
   };
 }
 
@@ -604,7 +660,7 @@ function renderMarks(active = state.run.marks.length - 1) {
   $("marks").replaceChildren(...marks.map((mark, i) => {
     const button = element("button", undefined, { type: "button", "aria-current": i === active });
     button.style.left = `${(i / (marks.length - 1)) * 100}%`;
-    button.append(element("b", `${mark.report.n} bộ`), element("span", `${vi(mark.t, 1)} s`));
+    button.append(element("b", `${mark.report.n} bộ`), element("span", `${mark.branch ? `${mark.branch}, ` : ""}${vi(mark.t, 1)} s`));
     button.addEventListener("click", () => { stopReplay(); openMark(i); });
     return button;
   }));
@@ -745,7 +801,7 @@ $("recorded").addEventListener("click", () => guarded("solveError", async () => 
   const last = record.timed.at(-1);
   run.seconds = last.seconds;
   run.solution = solutionFromPoses(state.types, run.poses);
-  run.log.push({ t: run.seconds, text: reasonToStop(run, state.summary.ceiling) });
+  if (!isBolt(run.events)) run.log.push({ t: run.seconds, text: reasonToStop(run, state.summary.ceiling) });
   addRun(run);
   replay();
 }));
@@ -815,8 +871,9 @@ $("saveSite").addEventListener("click", () =>
   save(JSON.stringify(siteFormat(state.types, state.run.solution)), `${state.run.name}-trang-btc.json`));
 $("saveLog").addEventListener("click", () => {
   const { run } = state;
-  const lines = run.log.map(({ t, text, how }) => `${vi(t, 1).padStart(6)} s  ${text}${how ? `. ${how}` : ""}`);
-  save([`Bộ rập: ${run.name}`, `Cách xếp: ${MODE_NAMES[run.mode]}`, `Kết quả: ${run.report.n} bộ, vải thừa ${vi(run.report.WA)} mm²`, "", ...lines].join("\n"),
+  const lines = run.log.flatMap(({ t, text, how, why = [], branch }) => [
+    `${t == null ? " ".repeat(10) : `${vi(t, 1).padStart(6)} s  `}${branch ? `[${branch}] ` : ""}${text}${how ? `. ${how}` : ""}`, ...why.map((sentence) => `${" ".repeat(10)}${sentence}`)]);
+  save([`Bộ rập: ${run.name}`, `Cách xếp: ${modeName(run)}`, `Kết quả: ${run.report.n} bộ, vải thừa ${vi(run.report.WA)} mm²`, "", ...lines].join("\n"),
     `${run.name}-nhat-ky.txt`, "text/plain;charset=utf-8");
 });
 
