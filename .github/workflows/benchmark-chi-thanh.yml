@@ -1,0 +1,63 @@
+name: Benchmark 3.311 test của repo Chí Thành
+
+on:
+  push:
+    branches: ['benchmark-chi-thanh']
+    paths: ['.github/workflows/benchmark-chi-thanh.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+                21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Lấy bộ test (commit cố định)
+        uses: actions/checkout@v6
+        with:
+          repository: ChiThanh-07/IT-Hackathon-2026
+          ref: 9906ed33ce613ebe8f4261bb9dd471955ff01204
+          path: _ct
+          persist-credentials: false
+          sparse-checkout: |
+            NestBench-4100
+            TRAIN
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Cài thư viện
+        run: python -m pip install -r requirements.txt
+      - name: Dùng lại bản build spyrrow
+        uses: actions/cache@v4
+        with:
+          path: _spyrrow
+          key: spyrrow-0.10.0-${{ hashFiles('scripts/patch_spyrrow.py', 'scripts/build_spyrrow.sh') }}
+      - name: Build spyrrow đã vá (cần cho pha nén)
+        run: bash scripts/build_spyrrow.sh
+      # BoundStress-1000 và TRAIN/train trùng bộ luyện tập và bộ ban tổ chức, đã đo ở benchmark.yml.
+      - name: Chạy và chấm khoảng 83 test
+        timeout-minutes: 185
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: >-
+          python benchmark_folder_timed.py "ket_qua_${SHARD}.jsonl"
+          _ct/NestBench-4100/Syn-Morph-1000 _ct/NestBench-4100/Syn-Adv-2000 _ct/NestBench-4100/Syn-Disk-100
+          _ct/TRAIN/Test_100 _ct/TRAIN/stress_tests --shard "$SHARD" 40
+      - name: Lưu kết quả benchmark
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: chi-thanh-phan-${{ matrix.shard }}
+          path: ket_qua_${{ matrix.shard }}.jsonl
+          if-no-files-found: error
+          retention-days: 30
