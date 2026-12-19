@@ -3,7 +3,7 @@
 Chỉ dùng bộ train KHÔNG thuộc 40 bộ so sánh set_000000, set_000025, …, set_000975, để chọn cấu hình
 mà không học thuộc tập dùng để báo kết quả.
 
-    python benchmark_tile_density.py base ket_qua.jsonl --tests 16 --seeds 2 --seconds 40
+    python -m benchmarks.tile_density base ket_qua.jsonl --tests 16 --seeds 2 --seconds 40
 """
 
 import argparse
@@ -18,7 +18,7 @@ import spyrrow
 from algorithms.sparrow_layout import _strip_instance, aligned_orientations, export_sparrow, right_edge
 from validate_layout import read_problem
 
-ZIP = Path(__file__).with_name("Demo_Hackathon") / "ITHackathon-train-74dc598.zip"
+ZIP = Path(__file__).resolve().parents[1] / "Demo_Hackathon" / "ITHackathon-train-74dc598.zip"
 REPORTED = {f"set_{i:06d}" for i in range(0, 1000, 25)}
 SEPARATION, SEAM = 1.022, 1.02
 

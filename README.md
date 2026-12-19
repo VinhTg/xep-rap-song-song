@@ -1,72 +1,108 @@
-# Xếp rập cắt vải
+# TileSqueeze: xếp rập cắt vải
 
-Bộ giải Python cho bài toán xếp rập của IT Hackathon 2026. Chương trình đọc kích thước tấm vải và danh sách mảnh từ JSON, rồi tìm cách đặt được nhiều bộ hoàn chỉnh nhất. Mỗi mảnh được xoay và tịnh tiến, giữ khe cắt tối thiểu 1 mm.
+Bài dự thi IT Hackathon 2026 của đội **Khô Gà Xé Sợi**.
 
-Repo gồm chế độ tìm kiếm song song với ngân sách 120 giây, bộ kiểm tra bố trí và 1.000 đề luyện tập. Sau khi cài thư viện, các lệnh chạy ngoại tuyến.
+Cho một tấm vải 6.000 × 1.500 mm và một bộ rập, chương trình tìm cách xếp được **nhiều bộ hoàn chỉnh nhất** trong 120 giây. Các mảnh được xoay tự do, cách nhau ít nhất 1 mm và không được lật.
 
-## Chạy thử
+![Bố trí 31 bộ của set_000000, mỗi màu là một bộ](docs/images/set_000000.svg)
 
-Dùng Python 3.13 và chạy các lệnh từ thư mục gốc của repo.
+*`set_000000` của ban tổ chức: 31 bộ, 372 mảnh, dùng 86,43% tấm vải. Mỗi màu là một bộ.*
+
+## Kết quả
+
+| Bộ đề | Ca hợp lệ trong 120 giây | Tổng số bộ | Vải sử dụng trung bình |
+| --- | ---: | ---: | ---: |
+| [1.000 đề huấn luyện của ban tổ chức](docs/benchmark.md#kết-quả-1000-test-ban-tổ-chức) | 1.000/1.000 | **19.237** | **83,00%** |
+| [1.000 đề luyện tập đội tự sinh](docs/benchmark.md#kết-quả-1000-đề-luyện-tập) | 1.000/1.000 | **37.596** | **77,47%** |
+
+Đo ngày 18/12/2026 trên GitHub Actions (Ubuntu 24.04), chấm bằng checker của repo này, không phải checker chính thức. So với bản ngày 12/12 trên đề ban tổ chức, bản này thêm 1.279 bộ, nhiều hơn ở 902 ca và không kém ca nào.
+
+Bộ đề tự sinh cố ý có nhiều hình khó, như hình tròn và mảnh chênh kích thước. Nhóm chênh kích thước là điểm yếu nhất, chỉ dùng được 42,57% tấm vải.
+
+## Cài đặt và chạy thử
+
+Cần Python 3.13. Chạy các lệnh từ thư mục gốc của repo.
 
 ```sh
 python -m pip install -r requirements.txt
-python solve_layout.py examples/vi_du_input.json ket_qua.json
+python solve_layout.py --timed examples/vi_du_input.json ket_qua.json
 python validate_layout.py examples/vi_du_input.json ket_qua.json
 ```
 
-Lệnh `solve_layout.py` mặc định xếp theo hàng và cột để có kết quả nhanh. Để thử nhiều chiến lược trong giới hạn thời gian, thêm `--timed`.
+Lệnh thứ hai chạy tối đa 120 giây. Bỏ `--timed` để có ngay một bố trí đơn giản. Solver không ghi đè tệp đã có, nên hãy đổi tên đầu ra khi chạy lại.
+
+**Để đạt kết quả như bảng trên**, cài thêm bản spyrrow đã vá. Bước này cần Bash, Git, Rust và mạng:
 
 ```sh
-python solve_layout.py --timed examples/vi_du_input.json ket_qua_120_giay.json
-python validate_layout.py examples/vi_du_input.json ket_qua_120_giay.json
+bash scripts/build_spyrrow.sh
 ```
 
-Dùng tên đầu ra mới khi chạy lại. Solver mở tệp ở chế độ tạo mới để bảo vệ kết quả đã lưu. Xem các chế độ khác bằng `python solve_layout.py --help`.
+Nếu bỏ qua, solver vẫn chạy nhưng không có pha nén, nên có thể xếp được ít bộ hơn. Sau khi cài xong, mọi lệnh đều chạy ngoại tuyến.
 
-## Trang giới thiệu và bàn cắt 3D
+### Giao diện 3D
 
 ```sh
 python web/server.py
 ```
 
-Mở <http://127.0.0.1:8130> để xem trang giới thiệu, hoặc <http://127.0.0.1:8130/demo> để vào bàn cắt. Trang chạy ngoại tuyến và chỉ nhận yêu cầu từ máy này. Nhấn `Ctrl+C` để dừng, đổi cổng bằng `--port`.
+Mở <http://127.0.0.1:8130> để xem trang giới thiệu, hoặc <http://127.0.0.1:8130/demo> để vào bàn cắt. Ở bàn cắt, bạn có thể mở JSON của mình, xem bố trí được cải thiện dần, tua lại, đo khe giữa hai mảnh và chấm một đáp án có sẵn.
 
-Để có 1.000 bộ mẫu của ban tổ chức, đặt `ITHackathon-train-74dc598.zip` vào `Demo_Hackathon/` như [hướng dẫn benchmark](docs/benchmark.md#đối-chiếu-với-dữ-liệu-ban-tổ-chức). Thiếu tệp này, trang vẫn chạy với ví dụ của đề, 1.000 test luyện tập chia theo nhóm và JSON bạn mở. Mỗi test luyện tập có sẵn mốc số bộ và bố trí minh họa để so.
+## Cách hoạt động
 
-Ở bàn cắt, **Xếp vải** chạy TileSqueeze với hạn 120 giây và **Xếp nhanh** chạy MaxRects trong vài giây. Mỗi bố trí hợp lệ mới hiện ngay trên bàn, kèm một câu nói vì sao xếp lại: thêm mấy bộ và nhờ thuật toán nào. Sau khi xếp có thể tua lại, cắt vải, soi vải thừa, đo khe giữa hai mảnh và tải JSON. Mục **Chấm đáp án có sẵn** dùng cùng bộ kiểm tra với `validate_layout.py`.
+Xếp cả tấm vải cùng lúc nghĩa là tìm chỗ cho hàng trăm mảnh, quá khó để làm tốt trong 120 giây. TileSqueeze xếp thật chặt một nhóm nhỏ rồi nhân ra:
 
-## Đọc kết quả
+```mermaid
+flowchart LR
+    A[Đọc JSON] --> B[Xếp vài bộ<br>thành ô mẫu]
+    B --> C[Lặp ô mẫu<br>theo chiều dài vải]
+    C --> D[Lấp phần dư<br>bằng ô nhỏ]
+    D --> E[Nén dãy<br>n + 1 bộ]
+    E --> F[Kiểm tra trên<br>hình học gốc]
+    F --> G[Bố trí tốt nhất]
+```
 
-Bộ kiểm tra luyện tập trả về `valid` (tính hợp lệ), `n` (số bộ hoàn chỉnh), `WA` (diện tích vải thừa, mm²) và `utilization_pct` (tỷ lệ vải được sử dụng). Với một đầu vào cố định, mỗi bộ hợp lệ được thêm vào làm giảm `WA` đúng bằng diện tích của một bộ.
+1. **Tìm ô mẫu.** Sparrow xếp khoảng 56 mảnh, tức vài bộ, vào một dải ngắn nhất. Vài cỡ ô được thử song song và ô dày nhất được chọn. Bước này dùng 60% thời gian của TileSqueeze.
+2. **Ghép ô.** Ô sau trượt vào ô trước theo đường biên thật cho đến khi còn khe 1,02 mm. Ô có thể xoay 180° nếu hai mép ăn khớp hơn. Phần vải dư được lấp bằng ô nhỏ hơn.
+3. **Nén.** Khi đã có `n` bộ, solver dựng dãy `n + 1` bộ dài hơn tấm vải tối đa 2%. Dãy được chia thành nhiều vùng và nén song song. Nếu dãy co lại vừa tấm vải, ta có thêm một bộ.
+4. **Kiểm tra.** Mỗi bố trí mới phải qua checker trên tọa độ gốc trước khi thay bản tốt nhất.
 
-Một bố trí hợp lệ có hai bộ được tính đủ hai bộ. Trong ví dụ bên dưới, nếu một cặp mảnh của bộ thứ hai chỉ cách nhau 0,99 mm hoặc bộ đó thiếu một mảnh, cả ca về 0 bộ.
+Một tiến trình khác chạy song song với MaxRects, No-Fit Polygon và quét lưới. Các cách này hỗ trợ những đề mà ô mẫu không hợp. Hết giờ, chương trình trả về bố trí hợp lệ tốt nhất đã tìm được.
 
-| Bố trí cho cùng một đầu vào | Kết quả checker |
+## Luật chấm
+
+Checker trả về `valid` (hợp lệ hay không), `n` (số bộ hoàn chỉnh), `WA` (vải thừa, mm²) và `utilization_pct` (tỷ lệ vải được dùng). Mỗi bộ thêm được làm `WA` giảm đúng bằng diện tích một bộ.
+
+Xếp được ít bộ vẫn có điểm, còn một lỗi nhỏ làm cả tấm vải về 0. Ba bố trí sau dùng chung [một đầu vào](examples/vi_du_input.json):
+
+| Bố trí | Kết quả |
 | --- | --- |
 | [Hai bộ đủ mảnh, khe nhỏ nhất đúng 1 mm](examples/khe_1mm.json) | Hợp lệ, 2 bộ |
-| [Khe giữa hai mảnh giảm xuống 0,99 mm](examples/khe_0_99mm.json) | Sai khe, 0 bộ |
-| [Bộ thứ hai thiếu một mảnh](examples/bo_do_dang.json) | Bộ dở dang, 0 bộ |
-
-```sh
-python validate_layout.py examples/vi_du_input.json examples/khe_1mm.json
-```
+| [Khe giữa hai mảnh chỉ còn 0,99 mm](examples/khe_0_99mm.json) | Không hợp lệ, 0 bộ |
+| [Bộ thứ hai thiếu một mảnh](examples/bo_do_dang.json) | Không hợp lệ, 0 bộ |
 
 ## Cấu trúc repo
 
 | Đường dẫn | Nội dung |
 | --- | --- |
-| [solve_layout.py](solve_layout.py) | Lệnh tạo bố trí JSON |
-| [validate_layout.py](validate_layout.py) | Lệnh kiểm tra và tính điểm bố trí |
-| [algorithms/](algorithms/) | MaxRects, No-Fit Polygon, tìm kiếm theo lưới, Spyrrow và điều phối tiến trình |
-| [examples/](examples/) | Một đầu vào và ba bố trí để thử checker |
-| [Demo_Hackathon/](Demo_Hackathon/) | Bộ 1.000 đề luyện tập và các ca đối chứng |
-| [web/](web/) | Máy chủ, trang giới thiệu và bàn cắt 3D. `web/record.py` ghi lại dữ liệu mẫu của trang |
-| [docs/benchmark.md](docs/benchmark.md) | Cách chạy benchmark, tiếp tục lượt đo và đọc kết quả |
+| [solve_layout.py](solve_layout.py) | Lệnh tạo bố trí từ JSON |
+| [validate_layout.py](validate_layout.py) | Lệnh kiểm tra và tính điểm |
+| [algorithms/](algorithms/) | Các thuật toán. TileSqueeze nằm trong [tile_layout.py](algorithms/tile_layout.py), điều phối thời gian trong [timed_layout.py](algorithms/timed_layout.py) |
+| [web/](web/) | Trang giới thiệu và bàn cắt 3D |
+| [benchmarks/](benchmarks/) | Script đo kết quả, chọn cấu hình và sinh đề luyện tập |
+| [scripts/](scripts/) | Vá và build spyrrow |
+| [examples/](examples/) | Đầu vào mẫu và ba bố trí ở trên |
+| [Demo_Hackathon/](Demo_Hackathon/) | 1.000 đề luyện tập |
+| [docs/benchmark.md](docs/benchmark.md) | Cách đo lại và kết quả chi tiết từng ca |
 
-Các kết quả trong repo được đánh giá bằng checker luyện tập. Chế độ `--timed` trả bố trí hợp lệ tốt nhất tìm được trong thời gian chạy.
+## Thư viện và giấy phép
 
-Trên [1.000 test huấn luyện do ban tổ chức công bố](docs/benchmark.md#kết-quả-1000-test-ban-tổ-chức), thuật toán **TileSqueeze** của chế độ `--timed` (ghép ô mẫu rồi nén dãy n+1 bộ) đạt **19.237 bộ hoàn chỉnh**, dùng trung bình **83,00% tấm vải**, với **1.000/1.000 ca hợp lệ trong 120 giây** theo checker của repo. Bản đo ngày 12/12/2026 đạt 17.958 bộ và 77,46%.
+| Thành phần | Dùng để | Giấy phép |
+| --- | --- | --- |
+| [spyrrow](https://github.com/PaulDL-RS/spyrrow) và [Sparrow](https://github.com/JeroenGar/sparrow) | Xếp ô mẫu và nén dãy. Đội vá thêm bằng [patch_spyrrow.py](scripts/patch_spyrrow.py) để nén tiếp từ bố trí có sẵn | MIT |
+| [Shapely](https://github.com/shapely/shapely), [SciPy](https://github.com/scipy/scipy), [NumPy](https://github.com/numpy/numpy) | Hình học và quét lưới | BSD-3-Clause |
+| [three.js](web/static/vendor/three-LICENSE.txt), [Lenis](web/static/vendor/lenis-LICENSE.txt) | Giao diện 3D | MIT |
+| [Bricolage Grotesque](web/static/fonts/BricolageGrotesque-OFL.txt), [Shrikhand VN](web/static/fonts/ShrikhandVN-OFL.txt) | Phông chữ | OFL |
 
-Trên [1.000 đề luyện tập nhóm tự sinh](docs/benchmark.md#kết-quả-1000-đề-luyện-tập), TileSqueeze đạt **37.596 bộ**, dùng trung bình **77,47% tấm vải**, cũng với 1.000/1.000 ca hợp lệ trong 120 giây. Bộ này có nhiều hình khó hơn, chẳng hạn hình tròn và mảnh chênh kích thước.
+## Sử dụng AI
 
-Kết quả này dùng spyrrow đã vá, cài bằng `bash scripts/build_spyrrow.sh` (cần Rust và mạng). Nếu chỉ cài `requirements.txt`, solver vẫn chạy nhưng bỏ qua bước ép dải, nên có thể xếp được ít bộ hơn.
+Đội dùng **Claude Code** (Claude Opus 5.5) để hỗ trợ viết mã, chạy thử nghiệm và soạn tài liệu. Các commit có AI tham gia được ghi `Co-Authored-By`. Solver chạy ngoại tuyến và không gọi mô hình AI.

@@ -1,8 +1,8 @@
 """So các kiểu nén trên cùng một dãy ô khởi đầu: mỗi kiểu bớt được bao nhiêu mm trong cùng thời gian.
 
-Chỉ dùng bộ train ngoài 40 bộ báo cáo (cùng danh sách xáo trộn với benchmark_tile_density.py). Cần spyrrow vá.
+Chỉ dùng bộ train ngoài 40 bộ báo cáo (cùng danh sách xáo trộn với benchmarks/tile_density.py). Cần spyrrow vá.
 
-    python benchmark_squeeze.py ket_qua.jsonl --shard 1 8
+    python -m benchmarks.squeeze ket_qua.jsonl --shard 1 8
 """
 
 import argparse
@@ -17,7 +17,7 @@ import spyrrow
 
 from algorithms import tile_layout as tl
 from algorithms.sparrow_layout import _strip_instance, aligned_orientations
-from benchmark_tile_density import REPORTED, ZIP
+from benchmarks.tile_density import REPORTED, ZIP
 from validate_layout import read_problem
 
 # free: xoay liên tục; explore: phần thời gian thăm dò; còn lại là overrides và bước nén thích nghi (recover).

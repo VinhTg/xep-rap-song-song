@@ -2,7 +2,7 @@ name: Build spyrrow đã vá (Windows và Linux)
 
 on:
   push:
-    branches: ['bench/tile-*']
+    branches: [main]
     paths: ['.github/workflows/build-spyrrow.yml', 'scripts/*spyrrow*']
   workflow_dispatch:
 
@@ -35,7 +35,7 @@ jobs:
       - name: Chạy solver trên đề mẫu
         run: |
           python solve_layout.py --timed examples/vi_du_input.json ket_qua.json
-          python validate_layout.py --help | head -5 || true
+          python validate_layout.py examples/vi_du_input.json ket_qua.json
       - uses: actions/upload-artifact@v7
         with:
           name: spyrrow-va-${{ matrix.os }}

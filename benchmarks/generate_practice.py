@@ -16,7 +16,7 @@ from solve_layout import solve_with_report
 from validate_layout import validate_layout
 
 
-ARCHIVE = Path(__file__).resolve().parent / "Demo_Hackathon" / "luyen-tap-1000.zip"
+ARCHIVE = Path(__file__).resolve().parents[1] / "Demo_Hackathon" / "luyen-tap-1000.zip"
 L, W = 6000, 1500
 SEED = 20261208
 PER_GROUP = 100

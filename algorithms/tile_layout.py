@@ -28,18 +28,18 @@ SQUEEZE_RELIEF, SQUEEZE_RELIEF_MAX = 0.001, 0.012
 # Chỉ nén khi dãy ô n+1 bộ dài hơn tấm vải không quá 2%.
 SQUEEZE_REACH = 1.02
 SQUEEZE_ROUND = 12  # Giây mỗi vòng nén; sau mỗi vòng ghép lại các nhóm để xem đã vừa tấm vải chưa.
-# So 8 kiểu nén từ cùng dãy khởi đầu trên 24 bộ train ngoài 40 bộ báo cáo (benchmark_squeeze.py, 36 giây, 1 luồng):
+# So 8 kiểu nén từ cùng dãy khởi đầu trên 24 bộ train ngoài 40 bộ báo cáo (benchmarks/squeeze.py, 36 giây, 1 luồng):
 # xoay liên tục, thử nhanh rồi bỏ, bước lớn lên khi thành công bớt 28,5 mm; kiểu cũ (góc rời rạc) bớt 1,9 mm.
 SQUEEZE_OVERRIDES = dict(cmpr_strikes=1, cmpr_iters=10, cmpr_step0=0.001, cmpr_step1=0.00003, cmpr_decay=0.8,
                          cmpr_recover=2)
-# Chọn trên bộ train ngoài 40 bộ báo cáo (benchmark_tile_density.py): Sparrow kiên nhẫn hơn với một độ dài,
+# Chọn trên bộ train ngoài 40 bộ báo cáo (benchmarks/tile_density.py): Sparrow kiên nhẫn hơn với một độ dài,
 # lấy nhiều mẫu vị trí hơn và lấp các rãnh lõm hẹp, ô mẫu dày hơn ~0,2% mỗi thay đổi.
 SPARROW_OPTIONS = dict(iter_no_imprv_limit=100, strike_limit=2, n_container_samples=80, n_focussed_samples=40,
                        narrow_concavity_cutoff=(0.01, 0.01))
 ITEMS_PER_TILE = 56  # Sparrow hội tụ tốt trong vài chục giây với khoảng 40–80 mảnh.
 # Hằng số bên trong Sparrow (spyrrow vá mới đặt được): ước lượng chồng lấn "cứng" hơn và bước tinh chỉnh cuối
-# nhỏ hơn giúp gỡ các chỗ chạm nhau sát khe 1 mm. Hai giá trị lấy từ repo minhkoytech (WHOLE_OPTIONS, v16) và được
-# kiểm lại bằng benchmark_tile_density.py trên bộ train ngoài 40 bộ báo cáo: ô dày thêm 0,41% ± 0,09%.
+# nhỏ hơn giúp gỡ các chỗ chạm nhau sát khe 1 mm.
+# Đo bằng benchmarks/tile_density.py trên bộ train ngoài 40 bộ báo cáo: ô dày thêm 0,41% ± 0,09%.
 SPARROW_TUNING = dict(eps=0.005, snd_t0=0.005)
 CAN_SQUEEZE = hasattr(spyrrow, "set_tuning")  # Chỉ bản vá mới có; bản pip bỏ qua pha nén.
 if CAN_SQUEEZE:
@@ -388,7 +388,7 @@ def search_tiles(problem, deadline, keep, *, known_count=lambda: 0, workers=None
     # Ô chính: thử cùng lúc vài cỡ quanh mức dự đoán, giữ cỡ có mật độ cao nhất làm ô lặp.
     # Ưu tiên cỡ dự đoán, rồi lớn hơn một bộ: khi ít luồng chỉ thử được một cỡ, đừng lấy cỡ nhỏ nhất.
     sizes = list(dict.fromkeys(max(1, min(ceiling, guess + d)) for d in (0, 1, -1)))[:runs]
-    # 60% thời gian: ô dày hơn có lợi hơn nén lâu hơn (benchmark_line.py, 32 bộ train: 25 < 40 < 55 < 70 giây).
+    # 60% thời gian: ô dày hơn có lợi hơn nén lâu hơn (benchmarks/line.py, 32 bộ train: 25 < 40 < 55 < 70 giây).
     offer(_solve_batch(problem, pieces, [(sets, next(seeds)) for sets in sizes], span * 0.6, workers, deadline))
     tried = set()
     while library and deadline - perf_counter() >= 6:

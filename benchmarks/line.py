@@ -1,8 +1,8 @@
 """So các cách chia thời gian và cách nén bằng độ dày cuối cùng của dãy ô dài hơn tấm vải (100 giây, 3 luồng).
 
-Độ dày liên tục nên ít nhiễu hơn số bộ. Chỉ dùng bộ train sau 40 bộ kiểm chứng của benchmark_compare_40.py.
+Độ dày liên tục nên ít nhiễu hơn số bộ. Chỉ dùng bộ train sau 40 bộ kiểm chứng (set_000000, set_000025, …).
 
-    python benchmark_line.py ket_qua.jsonl --shard 1 16
+    python -m benchmarks.line ket_qua.jsonl --shard 1 16
 """
 
 import argparse
@@ -16,7 +16,7 @@ from zipfile import ZipFile
 import spyrrow
 
 from algorithms import tile_layout as tl
-from benchmark_tile_density import REPORTED, ZIP
+from benchmarks.tile_density import REPORTED, ZIP
 from validate_layout import read_problem
 
 TOTAL, WORKERS = 100, 3

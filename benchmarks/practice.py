@@ -11,8 +11,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-from benchmark_random_timed import measure
-from generate_practice_tests import ARCHIVE
+from benchmarks.btc import measure
+from benchmarks.generate_practice import ARCHIVE
 from validate_layout import read_problem
 
 
@@ -84,7 +84,7 @@ def main():
         index, count = args.shard
         if not args.all or not 1 <= index <= count <= 1000:
             parser.error("--shard cần --all và 1 <= INDEX <= COUNT <= 1000")
-    solver = Path(__file__).with_name("solve_layout.py")
+    solver = Path(__file__).resolve().parents[1] / "solve_layout.py"
     with ZipFile(ARCHIVE) as archive, TemporaryDirectory() as directory:
         cases = choose_cases(archive, all_cases=args.all)
         if args.shard:

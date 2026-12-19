@@ -43,7 +43,7 @@ def main():
     sys.stderr.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--solver", type=Path, default=Path(__file__).with_name("solve_layout.py"))
+    parser.add_argument("--solver", type=Path, default=Path(__file__).resolve().parents[1] / "solve_layout.py")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--seed", type=int, default=20261208)
     parser.add_argument("--all", action="store_true", help="Chạy đủ 1.000 test thay vì lấy mẫu 60 test")
@@ -54,7 +54,7 @@ def main():
         index, count = args.shard
         if not args.all or not 1 <= index <= count <= 1000:
             parser.error("--shard cần --all và 1 <= INDEX <= COUNT <= 1000")
-    archive = Path(__file__).with_name("Demo_Hackathon") / "ITHackathon-train-74dc598.zip"
+    archive = Path(__file__).resolve().parents[1] / "Demo_Hackathon" / "ITHackathon-train-74dc598.zip"
     with ZipFile(archive) as zip_file:
         members = sorted(path for path in zip_file.namelist() if "/train/" in path and path.endswith(".json"))
         if args.all:

@@ -1,15 +1,15 @@
 # Benchmark bộ giải 120 giây
 
-Chạy từ thư mục gốc sau khi [cài thư viện](../README.md#chạy-thử). Benchmark đọc trực tiếp [bộ luyện tập của nhóm](../Demo_Hackathon/luyen-tap-1000.zip).
+Chạy từ thư mục gốc sau khi [cài thư viện](../README.md#cài-đặt-và-chạy-thử). Benchmark đọc trực tiếp [bộ luyện tập của nhóm](../Demo_Hackathon/luyen-tap-1000.zip).
 
 ## Chạy benchmark
 
 ```sh
 # 100 ca được chọn theo nhóm và đặc điểm hình học
-python benchmark_practice_timed.py ket_qua_100.jsonl --workers 1
+python -m benchmarks.practice ket_qua_100.jsonl --workers 1
 
 # Toàn bộ 1.000 ca
-python benchmark_practice_timed.py ket_qua_1000.jsonl --all --workers 1
+python -m benchmarks.practice ket_qua_1000.jsonl --all --workers 1
 ```
 
 Mỗi ca gọi `solve_layout.py --timed` và chấm lại JSON kết quả. `--workers 1` chạy tuần tự từng ca. Mỗi lượt solver có thể dùng hai tiến trình tìm kiếm. Tăng số worker để chạy nhiều ca đồng thời nếu máy còn tài nguyên. Khi so sánh phiên bản, dùng cùng số worker, cấu hình máy và bộ đầu vào.
@@ -42,21 +42,7 @@ TileSqueeze (`--timed`) chạy ngày 18/12/2026 trên Ubuntu 24.04, 4 vCPU, Pyth
 | Tròn khe 1 mm | 308 | 62,54% | 46,59% |
 | Chênh kích thước | 1.892 | 42,57% | 12,90% |
 
-100 ca phân tầng ở mục dưới từng được xem khi sửa lỗi solver. Tính riêng trong lượt này, 100 ca đó đạt 77,85% và 900 ca còn lại đạt 77,43%. [Kết quả từng ca](benchmark-luyen-tap-1000-2026-12-18.jsonl)
-
-### So với minhkoytech trên 100 đề luyện tập
-
-Hai solver chạy ngày 18/12/2026 trong cùng [lượt GitHub Actions](https://github.com/VinhTg/xep-rap-song-song/actions/runs/50316749581), trên 100 ca chọn ngẫu nhiên theo nhóm (10 ca mỗi nhóm), cùng loại máy, hạn giờ và checker. Phía [minhkoytech](https://github.com/minhkoytech/it-hackathon-2026-nesting) dùng v16, commit `11bf166`.
-
-| Chỉ số | TileSqueeze | minhkoytech v16 |
-| --- | ---: | ---: |
-| Ca hợp lệ | 100/100 | 100/100 |
-| Tổng số bộ | **3.985** | 3.722 |
-| Tỷ lệ sử dụng vải trung bình | **77,70%** | 66,04% |
-| Số ca nhiều bộ hơn (39 ca bằng nhau) | **47** | 14 |
-| Thời gian trung bình | 111,1 giây | **81,3 giây** |
-
-Phần lớn chênh lệch nằm ở nhóm xoay chéo (86,07% so với 26,14%) và tròn khe 1 mm (66,69% so với 18,33%). Bỏ hai nhóm này, tỷ lệ là 78,02% so với 76,99%. TileSqueeze kém hơn ở nhóm chênh kích thước (44,77% so với 46,23%) và biên nhiều đỉnh (77,16% so với 77,68%). [Kết quả từng ca](benchmark-tilesqueeze-minhkoytech-100-2026-12-18.jsonl)
+100 ca phân tầng (10 ca mỗi nhóm) từng được xem khi sửa lỗi solver. Tính riêng trong lượt này, 100 ca đó đạt 77,85% và 900 ca còn lại đạt 77,43%. [Kết quả từng ca](benchmark-luyen-tap-1000-2026-12-18.jsonl)
 
 ## Kết quả và chạy tiếp
 
@@ -67,10 +53,10 @@ Phần lớn chênh lệch nằm ở nhóm xoay chéo (86,07% so với 26,14%) v
 
 ## Đối chiếu với dữ liệu ban tổ chức
 
-`benchmark_random_timed.py` chọn 60 ca từ bộ huấn luyện công khai. Để chạy, đặt ZIP có tên `ITHackathon-train-74dc598.zip` vào `Demo_Hackathon/`. Các JSON trong ZIP nằm dưới thư mục `train/`. [Nguồn bộ huấn luyện](https://github.com/miqua2308/ITHackathon/tree/74dc598ba24ae50e4b483cc6d452a932927db66c)
+`benchmarks/btc.py` chọn 60 ca từ bộ huấn luyện công khai. Để chạy, đặt ZIP có tên `ITHackathon-train-74dc598.zip` vào `Demo_Hackathon/`. Các JSON trong ZIP nằm dưới thư mục `train/`. [Nguồn bộ huấn luyện](https://github.com/miqua2308/ITHackathon/tree/74dc598ba24ae50e4b483cc6d452a932927db66c)
 
 ```sh
-python benchmark_random_timed.py ket_qua_train_60.jsonl --workers 1
+python -m benchmarks.btc ket_qua_train_60.jsonl --workers 1
 ```
 
 Dùng `--solver` để chỉ định đường dẫn tới một bản `solve_layout.py` khác. Lệnh đo 60 ca yêu cầu tên đầu ra mới cho mỗi lần chạy.
@@ -93,12 +79,18 @@ Lượt đo hoàn tất ngày 18/12/2026 (giờ Việt Nam) trên Ubuntu 24.04, 
 
 So từng ca với bản 12/12, bản mới xếp nhiều bộ hơn ở 902 ca, bằng ở 98 ca và không kém ca nào. Ví dụ, `set_000000` tăng từ 29 lên 31 bộ hợp lệ, tức từ 80,85% lên 86,43% tấm vải.
 
-Cấu hình được chọn bằng các benchmark trên một phần của 960 ca, không dùng 40 ca so sánh (`set_000000`, `set_000025`, …, `set_000975`). 40 ca này vẫn được chạy lại nhiều lần để theo dõi tiến độ. Tính riêng, 40 ca đạt 83,03% và 960 ca còn lại đạt 83,00%.
+Cấu hình được chọn bằng các benchmark trên một phần của 960 ca, không dùng 40 ca theo dõi (`set_000000`, `set_000025`, …, `set_000975`). 40 ca này vẫn được chạy lại nhiều lần để theo dõi tiến độ. Tính riêng, 40 ca đạt 83,03% và 960 ca còn lại đạt 83,00%.
 
-Kết quả từng ca: [18/12/2026](benchmark-btc-1000-2026-12-18.jsonl), [12/12/2026](benchmark-btc-1000.jsonl).
+Kết quả từng ca: [18/12/2026](benchmark-btc-1000-2026-12-18.jsonl), [12/12/2026](benchmark-btc-1000-2026-12-12.jsonl).
 
-## Đối chiếu với Khánh trên 100 test bổ sung
+## Đo để chọn cấu hình
 
-Workflow **Đối chiếu 100 test đa giác và hình tròn** dùng đúng `lt_bien_nhieu_dinh_001` đến `lt_bien_nhieu_dinh_100` trong ZIP luyện tập. Hai solver chạy lần lượt trên cùng runner Windows cho mỗi ca, với cùng hạn 120 giây và cùng checker. Workflow cần secret `KHANH_READ_TOKEN` có quyền đọc repo của Khánh.
+Ba script dưới đây đo từng phần của TileSqueeze trên bộ huấn luyện, không dùng 40 ca theo dõi. `squeeze` cần spyrrow đã vá.
 
-Khi đo đủ 100 ca, workflow lưu báo cáo và JSONL trong artifact **benchmark-doi-chieu-100** rồi ghi `docs/benchmark-doi-chieu-100.md` và `docs/benchmark-doi-chieu-100.jsonl` lên `main`.
+| Lệnh | Câu hỏi được đo |
+| --- | --- |
+| `python -m benchmarks.tile_density` | Cấu hình Sparrow nào cho ô mẫu dày nhất |
+| `python -m benchmarks.squeeze` | Kiểu nén nào rút ngắn dãy ô nhiều nhất trong cùng thời gian |
+| `python -m benchmarks.line` | Nên chia thời gian giữa tìm ô và nén ra sao |
+
+Bộ luyện tập được sinh bằng `python -m benchmarks.generate_practice`. Lệnh này ghi đè `Demo_Hackathon/luyen-tap-1000.zip`.
