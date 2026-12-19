@@ -82,7 +82,7 @@ def timed_worker(problem, initial, deadline, output, *, baseline=None, hybrid=No
 def strip_worker(problem, initial, deadline, output, latest):
     length, width, pieces = read_problem(problem)
     ceiling = int(length * width / sum(piece.area * piece.quantity for piece in pieces.values()) + 1e-6)
-    best = initial
+    best = shared = initial
 
     def keep(candidate):
         nonlocal best
@@ -91,11 +91,12 @@ def strip_worker(problem, initial, deadline, output, latest):
             output.send(best)
 
     def incumbent():
+        nonlocal shared
         try:
-            candidate = loads(latest.read_bytes())
-        except FileNotFoundError:
-            return best
-        return max((best, candidate), key=lambda pair: pair[1]["n"])
+            shared = loads(latest.read_bytes())
+        except (FileNotFoundError, PermissionError):
+            pass  # Chưa có tệp, hoặc Windows đang khóa vì tiến trình chính thay tệp: dùng bản đọc gần nhất.
+        return max((best, shared), key=lambda pair: pair[1]["n"])
 
     with output:
         keep(solve_with_report(problem))
